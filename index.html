@@ -3450,7 +3450,16 @@ const Net = (function(){
       updateNetTag(); setStat('已斷線（轉回單機，可再撳連線）');
       init();
     };
-    ws.onerror = function(){ setStat('連唔到同步伺服器，請確定 server.js 已啟動'); };
+    ws.onerror = function(){
+      const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(location.hostname);
+      if (!override && !isLocal){
+        setStat('⚠ 呢個網址係靜態版，唔帶同步伺服器。本機行 node server.js 後開 http://localhost:8787/?room=' + roomCode + '，或喺網址加 ?ws= 指向 relay');
+      } else if (override){
+        setStat('⚠ 連唔到 relay ' + base + '，請確認 relay 已啟動');
+      } else {
+        setStat('⚠ 連唔到本機同步伺服器：請喺專案目錄行 node server.js（port 8787）');
+      }
+    };
   }
   return { send: send, connect: connect, onMsg: onMsg, tick: function(now){
     if (netRole === 'host' && phase === 'play' && now - beat > 90){ beat = now; send({ t: 'state', s: buildSnapshot() }); }
