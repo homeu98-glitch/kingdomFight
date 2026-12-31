@@ -1,4 +1,13 @@
 {
+  "version": 2,
+  "builds": [
+    { "src": "index.html", "use": "@vercel/static" },
+    { "src": "src3d.html", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/", "dest": "/index.html" },
+    { "src": "/src3d.html", "dest": "/src3d.html" }
+  ],
   "cleanUrls": true,
   "trailingSlash": false
 }
