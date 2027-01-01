@@ -524,10 +524,10 @@ const FORMS = [
 const PROD = { sword: 0.55, arch: 0.45, pike: 0.35 };
 const RATE_SUM = PROD.sword + PROD.arch + PROD.pike;
 const T = {
-  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.34, spd:1.05, cd:0.55, ranged:false, beats:'arch' },
+  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.46, spd:1.05, cd:0.55, ranged:false, beats:'arch' },
   arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:1.75, spd:0.85, cd:0.80, ranged:true,  beats:'pike' },
   pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.56, spd:0.80, cd:0.65, ranged:false, beats:'sword' },
-  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.34, spd:0.70, cd:0.60, ranged:false, beats:null }
+  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.46, spd:0.70, cd:0.60, ranged:false, beats:null }
 };
 const TYPEKEYS = ['sword','arch','pike'];
 
@@ -1342,7 +1342,7 @@ function formationOffset(i, form, total){
   if (form === 'shield'){
     const side = Math.max(2, Math.ceil(Math.sqrt(total || 9)));
     const row = Math.floor(i / side), col = i % side;
-    return { x: (col - (side - 1) / 2) * 0.36, z: (row - (side - 1) / 2) * 0.36 };
+    return { x: (col - (side - 1) / 2) * 0.42, z: (row - (side - 1) / 2) * 0.42 };
   }
   if (form === 'spread'){
     const r = 0.40 + Math.sqrt(i) * 0.34;
@@ -1637,7 +1637,7 @@ function updatePlayerEntity(dt, e){
   const op = g.orderPoint || { x: g.x, z: g.z };
   const rp = rallyOf(g.owner);
 
-  // 打架自動：挨近嘅敵人自動交戰，但唔會失控追太遠
+  // 打架自動：敵人入咗攻擊範圍就站定自動攻擊，唔會自己走位追擊
   if (e.target && !e.target.alive) e.target = null;
   if (!e.target || Math.hypot(e.target.x - e.x, e.target.z - e.z) > DETECT_PLAYER * 1.4){
     e.target = nearestHostile(e, DETECT_PLAYER);
@@ -1645,17 +1645,14 @@ function updatePlayerEntity(dt, e){
   if (e.target){
     const t = e.target, dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz) || 0.001;
     e.face = Math.atan2(dx, dz);
-    if (d > T0.range){
-      const away = Math.hypot(e.x - op.x, e.z - op.z);
-      if (g.order.type === 'attack' || away < 2.8 || Math.hypot(t.x - op.x, t.z - op.z) < 2.8){
-        const mv = Math.min(d - T0.range * 0.9, spd * dt);
-        e.x += dx / d * mv; e.z += dz / d * mv; e.moving = 1;
+    if (d <= T0.range){
+      if (e.cd <= 0){
+        e.cd = T0.cd; e.atk = 1;
+        if (T0.ranged) shootArrow(e, t); else hitEntity(e, t);
       }
-    } else if (e.cd <= 0){
-      e.cd = T0.cd; e.atk = 1;
-      if (T0.ranged) shootArrow(e, t); else hitEntity(e, t);
+      return;
     }
-    return;
+    /* 範圍外：唔追，跌落下面照進攻令／移動令行 */
   }
 
   // 進攻令：行去指定敵城／敵軍，到步自動攻城
@@ -1911,25 +1908,27 @@ function updateEntities(dt){
   }
 }
 
-/* 兵與兵之間互相推開，唔會疊埋一舊 */
+/* 兵與兵之間互相推開，唔會疊埋一舊（每隻兵獨立 collider） */
 function separateEntities(){
-  const MIN = 0.25, MIN2 = MIN * MIN;
+  const MIN = 0.38, MIN2 = MIN * MIN, ITER = 2;
   const n = entities.length;
-  for (let i = 0; i < n; i++){
-    const a = entities[i];
-    if (!a.alive) continue;
-    for (let j = i + 1; j < n; j++){
-      const b = entities[j];
-      if (!b.alive) continue;
-      let dx = b.x - a.x, dz = b.z - a.z;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= MIN2) continue;
-      let d = Math.sqrt(d2);
-      if (d < 0.0001){ dx = 0.03; dz = 0.02; d = 0.036; }
-      const push = (MIN - d) * 0.5;
-      const ux = dx / d, uz = dz / d;
-      a.x -= ux * push; a.z -= uz * push;
-      b.x += ux * push; b.z += uz * push;
+  for (let it = 0; it < ITER; it++){
+    for (let i = 0; i < n; i++){
+      const a = entities[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < n; j++){
+        const b = entities[j];
+        if (!b.alive) continue;
+        let dx = b.x - a.x, dz = b.z - a.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= MIN2) continue;
+        let d = Math.sqrt(d2);
+        if (d < 0.0001){ dx = 0.03; dz = 0.02; d = 0.036; }
+        const push = (MIN - d) * 0.5;
+        const ux = dx / d, uz = dz / d;
+        a.x -= ux * push; a.z -= uz * push;
+        b.x += ux * push; b.z += uz * push;
+      }
     }
   }
 }
