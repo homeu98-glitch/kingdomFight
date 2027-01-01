@@ -582,7 +582,7 @@
         <div class="rule"><span class="ri">2</span><div><b>一撳成團／分兵</b>　<b>★全選</b> 拉晒成一團（長按召集返城）；選中兵團撳 <b>✂分兵</b> 按兵種拆做 3 隊，分頭包抄</div></div>
         <div class="rule"><span class="ri">3</span><div><b>⬆ 金幣升級</b>　<b>殺 1 隻兵 +1 金、佔 1 座城 +10 金</b>；撳<b>底部三張大按鈕</b>即刻買該兵種升級（攻擊／防禦／速度，每項 Lv1–5）</div></div>
         <div class="rule"><span class="ri">4</span><div><b>⚡ 賽亞人進化</b>　同一兵團入面同款兵滿 <b>20 隻</b>會自動 1.5 秒金光變身合成 1 隻<b>高級大兵</b>；再儲滿 <b>5 隻高級大兵</b>合成 1 隻<b>終極神兵</b>！</div></div>
-        <div class="rule"><span class="ri">5</span><div><b>🔥 大招與魔法</b>　殺滿 <b>40 隻敵兵</b>左上角閃出大招，<b>⚡急行令／🛡護城二選一</b>（附號角聲）；右側 <b>✨</b> 用<b>金幣</b>放火球／冰凍／雷電</div></div>
+        <div class="rule"><span class="ri">5</span><div><b>🔥 大招與魔法</b>　殺滿 <b>40 隻敵兵</b>左上角閃出大招，<b>⚡急行令／🛡護城二選一</b>（附號角聲）；右側 <b>✨</b> 用<b>金幣</b>放火球／冰凍／雷電（法術只傷敵兵，唔會扣城堡血）</div></div>
         <div class="rule"><span class="ri">6</span><div><b>指揮與陣型</b>　撳兵團再<b>撳目的地／敵城</b>；<b>⚔</b> 掣切換突擊／方陣／散兵；克制劍&gt;弓&gt;槍&gt;劍</div></div>
         <div class="rule"><span class="ri">7</span><div><b>多人同房</b>　輸入同一房號（或開網址加 <b>?room=房號</b>）即可 6–10 人即時同步；未坐滿由 AI 補位。主城 50 血、城堡 22 血</div></div>
       </div>
@@ -722,9 +722,9 @@ const ULT_NEED = 40;                      /* 急行令／護城共用 40 殺能�
 const ults = [];
 function ultOf(slot){ if (!ults[slot]) ults[slot] = { charge: 0 }; return ults[slot]; }
 const SPELLS = {
-  fire: { name: '火球', icon: '🔥', cost: 10, dps: 28, dur: 4.0, radius: 2.9, cityDps: 14, cast: 1.2, color: 0xff5228 },
+  fire: { name: '火球', icon: '🔥', cost: 10, dps: 28, dur: 4.0, radius: 2.9, cast: 1.2, color: 0xff5228 },
   ice:  { name: '冰凍', icon: '🧊', cost: 8,  radius: 2.9, freeze: 4.0, dur: 4.0, cast: 1.2, color: 0x9fdcff },
-  bolt: { name: '雷電', icon: '⚡', cost: 12, dmg: 95, cityDmg: 34, radius: 2.7, cast: 1.2, color: 0xfff2a8 }
+  bolt: { name: '雷電', icon: '⚡', cost: 12, dmg: 95, radius: 2.7, cast: 1.2, color: 0xfff2a8 }
 };
 const SPELLKEYS = ['fire', 'ice', 'bolt'];
 
@@ -1962,7 +1962,8 @@ function beginSpell(slot, k, x, z){
   }
   return true;
 }
-function spellAreaDamage(slot, k, x, z, dmg, cityDmg){
+function spellAreaDamage(slot, k, x, z, dmg){
+  /* 法術只傷敵方單位，絕不扣城堡血量／佔領城堡（破城只能靠士兵） */
   const sp = SPELLS[k], r2 = sp.radius * sp.radius;
   for (let i = 0; i < entities.length; i++){
     const e = entities[i];
@@ -1973,31 +1974,21 @@ function spellAreaDamage(slot, k, x, z, dmg, cityDmg){
     if (e.hp <= 0) killEntity(e, slot);
     else if (dmg >= 10) dmgPop(e.x, e.z, dmg, '#ff8f4a');
   }
-  if (cityDmg > 0){
-    for (let i = 0; i < cities.length; i++){
-      const c = cities[i];
-      if (c.owner === slot || (!c.alive && c.home)) continue;
-      if (Math.hypot(c.x - x, c.z - z) > sp.radius + 0.5) continue;
-      c.hp -= cityDmg; c.lastHit = 4.5;
-      if (c.owner === mySlot) Snd.cityAlarm();
-      if (c.hp <= 0){ c.hp = 0; captureCity(c, { owner: slot }); }
-    }
-  }
 }
 function resolveSpell(z){
   const sp = SPELLS[z.k];
   z.fired = true;
   if (z.k === 'fire'){
-    spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dps * 0.25, sp.cityDps * 0.25);
+    spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dps * 0.25);
   } else if (z.k === 'ice'){
     for (let i = 0; i < entities.length; i++){
       const e = entities[i];
       if (!e.alive || e.faction === z.slot) continue;
       if (Math.hypot(e.x - z.x, e.z - z.z) <= sp.radius){ e.frozen = sp.freeze; e.target = null; }
     }
-    spellAreaDamage(z.slot, z.k, z.x, z.z, 12, 0);
+    spellAreaDamage(z.slot, z.k, z.x, z.z, 12);
   } else {
-    spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dmg, sp.cityDmg);
+    spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dmg);
     hitShake = Math.min(0.32, hitShake + 0.22);
   }
   impactFx(z.id, z.k, z.x, z.z, z.slot, z.dur);
@@ -2014,7 +2005,7 @@ function updateSpellZones(dt){
       z.tick += dt;
       if (z.tick >= 0.25){
         z.tick -= 0.25;
-        spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dps * 0.25, sp.cityDps * 0.25);
+        spellAreaDamage(z.slot, z.k, z.x, z.z, sp.dps * 0.25);
         sparkBurst(z.x + (Math.random() - 0.5) * sp.radius, 0.5, z.z + (Math.random() - 0.5) * sp.radius, 0xff8f4a, 4);
       }
     } else if (z.k === 'ice' && z.t < z.cast + z.dur){
