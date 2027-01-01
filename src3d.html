@@ -2746,12 +2746,12 @@ function updateVisuals(dt, now){
   } else targetRing.visible = false;
 
   const rp0 = rallyOf(mySlot);
-  rallyRing.visible = phase === 'play' && cities[mySlot].alive;
+  rallyRing.visible = phase === 'play' && cities[mySlot] && cities[mySlot].alive;
   rallyRing.position.set(rp0.x, 0.042, rp0.z);
   rallyRing.material.opacity = 0.22 + 0.12 * Math.abs(Math.sin(now / 420));
 
   const me = cities[mySlot];
-  if (me.alive){
+  if (me && me.alive){
     playerRing.visible = true;
     playerRing.position.set(me.x, 0.04, me.z);
     const s = 1 + Math.sin(now / 320) * 0.045;
@@ -2935,6 +2935,7 @@ function useSkill(slot, k){
 
 function syncHud(){
   const me = cities[mySlot];
+  if (!me) return;
   const tot = me.alive ? Math.floor(kingdomTotal(mySlot)) : 0;
   const el = $('myTroops');
   if (el.textContent !== String(tot)) el.textContent = String(tot);
@@ -2943,7 +2944,7 @@ function syncHud(){
   $('timer').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
 }
 function updateCards(){
-  const alive = cities[mySlot].alive;
+  const alive = cities[mySlot] ? cities[mySlot].alive : false;
   document.querySelectorAll('.card').forEach(function(btn){
     const k = btn.dataset.t;
     const v = alive ? myType(k) : 0;
@@ -3497,8 +3498,13 @@ function buildSnapshot(){
       e.elite ? 1 : 0, e.group ? e.group.id : -1, +e.offx.toFixed(2), +e.offz.toFixed(2), +e.face.toFixed(2),
       e.moving ? 1 : 0, +(e.atk || 0).toFixed(2)];
   });
-  const sk = SKs.map(function(s){ return s ? [s.sprint.cd, s.sprint.active, s.guard.cd, s.guard.active] : [0, 0, 0, 0]; });
-  const el = elites.map(function(e){ return e ? [e.charge, e.ready ? 1 : 0] : [0, 0]; });
+  /* SKs/elites 係稀疏數組（lazy-init）——map 會保留空洞變 null，guest 解析就炸。改用顯式循環 */
+  const sk = [], el = [];
+  for (let i = 0; i < N; i++){
+    const s0 = skOf(i), e0 = eliteOf(i);
+    sk.push([s0.sprint.cd, s0.sprint.active, s0.guard.cd, s0.guard.active]);
+    el.push([e0.charge, e0.ready ? 1 : 0]);
+  }
   return { p: phase, e: +elapsed.toFixed(2), tl: +timeLeft.toFixed(2), c: cs, g: gs, u: us, sk: sk, el: el,
            cd: countShown, end: endInfo, st: [stats.spawns, stats.holds, stats.kills, stats.captures] };
 }
@@ -3506,16 +3512,21 @@ function buildSnapshot(){
 function applySnapshot(s){
   if (!s) return;
   const prevPhase = phase;
+  window.__snapStage = 'head';
   phase = s.p; elapsed = s.e || 0; timeLeft = s.tl || 0; endInfo = s.end || null;
+  window.__snapStage = 'sk';
   for (let i = 0; i < s.sk.length; i++){
     const a = s.sk[i]; skOf(i).sprint.cd = a[0]; skOf(i).sprint.active = a[1];
     skOf(i).guard.cd = a[2]; skOf(i).guard.active = a[3];
   }
+  window.__snapStage = 'el';
   for (let i = 0; i < s.el.length; i++){
     eliteOf(i).charge = s.el[i][0]; eliteOf(i).ready = !!s.el[i][1];
   }
+  window.__snapStage = 'st';
   if (s.st){ stats.spawns = s.st[0]; stats.holds = s.st[1]; stats.kills = s.st[2]; stats.captures = s.st[3]; }
 
+  window.__snapStage = 'cities';
   for (let i = 0; i < s.c.length; i++){
     const a = s.c[i], c = cities[a[0]];
     if (!c) continue;
@@ -3525,6 +3536,7 @@ function applySnapshot(s){
   }
 
   const gmap = {};
+  window.__snapStage = 'gmap';
   for (let i = 0; i < groups.length; i++) gmap[groups[i].id] = groups[i];
   const keepG = {};
   for (let i = 0; i < s.g.length; i++){
@@ -3557,6 +3569,7 @@ function applySnapshot(s){
   for (let i = 0; i < groups.length; i++) gById[groups[i].id] = groups[i];
 
   const emap = {};
+  window.__snapStage = 'emap';
   for (let i = 0; i < entities.length; i++) emap[entities[i].eid] = entities[i];
   const keepE = {};
   for (let i = 0; i < s.u.length; i++){
@@ -3580,6 +3593,7 @@ function applySnapshot(s){
     const e = entities[i];
     if (!keepE[e.eid] && e.alive){ e.alive = false; e.dieT = 0.38; }
   }
+  window.__snapStage = 'recount';
   for (let i = 0; i < groups.length; i++) recomputeCounts(groups[i]);
 
   if (s.p === 'play'){
@@ -3602,6 +3616,7 @@ const Net = (function(){
   const myCid = 'c' + Math.random().toString(36).slice(2, 9);
   let myTs = 0;                       // 加入時間（房主選舉用，最早＝房主）
   let roomBeat = 0;
+  let lastTrackSig = '';
   const SBCFG = { url: '', key: '' };
   const SB_DEF_URL = 'https://ojekjtougpusayvbemmm.supabase.co';
   const SB_DEF_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qZWtqdG91Z3B1c2F5dmJlbW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MzQ2NTAsImV4cCI6MjExNDMxMDY1MH0.kvQuZueNkTXeAXp9NMiUqPC-5dwC6XP9wHDmSC9YnIc';
@@ -3664,14 +3679,23 @@ const Net = (function(){
       if (netRole !== 'host'){
         if (Array.isArray(m.names)) m.names.forEach(function(x){ if (x && typeof x.slot === 'number') netNames[x.slot] = x.name; });
         if (m.n && m.n !== chosenPlayers){ chosenPlayers = m.n; syncPicks(); init(); }
-        if (m.s && m.p && m.p !== 'ready') applySnapshot(m.s);
+        else if (!cities.length){ syncPicks(); init(); }
+        if (m.s && m.p && m.p !== 'ready'){
+          try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @room'; }
+        }
         updateNetTag();
         if (m.p === 'ready') renderLobby(m.cd || 0);
       }
     } else if (m.t === 'cmd' && netRole === 'host'){
       runCmd(m.c, m.from);
     } else if (m.t === 'state' && netRole === 'guest'){
-      applySnapshot(m.s);
+      /* 對齊國數：host 廣播帶 n（快照城市數含中立會撞數，用 n 先準） */
+      if (m.n && m.n !== chosenPlayers){
+        chosenPlayers = m.n; syncPicks(); init();
+        setStat('房 ' + roomCode + '（Supabase）· 你係玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
+      }
+      else if (!cities.length){ syncPicks(); init(); }
+      try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @state'; }
     } else if (m.t === 'ev'){
       if (m.k === 'alert') alertMe(m.msg); else if (m.k === 'say') say(m.msg);
     } else if (m.t === 'err'){
@@ -3714,13 +3738,21 @@ const Net = (function(){
     });
     humanSlots[mySlot] = true;
     netNames[mySlot] = myName;
+    /* Supa 模式 guest 冇 welcome→init：cities 未建立前唔可以掂遊戲狀態 */
+    if (!cities.length){ syncPicks(); init(); }
     for (const s in humanSlots) if (cities[+s]) cities[+s].rate = PLAYER_RATE;
     if (netRole === 'host'){
       const humans = Object.keys(humanSlots).length;
       const newN = pickN(humans);
       if (newN !== chosenPlayers){ chosenPlayers = newN; syncPicks(); init(); }
     }
-    chan.track({ cid: myCid, ts: myTs, slot: mySlot, n: chosenPlayers, name: myName });
+    /* 死循环修复：sync handler 嗱嗱声 track 會觸發新 sync → 無限 presence 轟炸 → 伺服器斷線。
+       只有狀態真正變化（slot／人數／名）先重新 track */
+    const trackSig = [mySlot, netRole, Object.keys(humanSlots).length, chosenPlayers, myName].join('|');
+    if (trackSig !== lastTrackSig){
+      lastTrackSig = trackSig;
+      chan.track({ cid: myCid, ts: myTs, slot: mySlot, n: chosenPlayers, name: myName });
+    }
     updateNetTag();
     setStat('房 ' + roomCode + '（Supabase）· ' + (netRole === 'host' ? '你係房主' : '你係玩家 ' + mySlot) +
       ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人' + (netRole === 'host' ? '' : '（等房主開戰）'));
@@ -3755,13 +3787,24 @@ const Net = (function(){
     myTs = Date.now();
     netRole = 'offline'; mySlot = -1; humanSlots = {};
     chan = sb.channel('kfd_' + roomCode, { config: { broadcast: { self: false }, presence: { key: myCid } } });
+    /* 診斷：追蹤邊個代碼離開頻道 */
+    window.__kfdTrace = window.__kfdTrace || [];
+    const _origUnsub = chan.unsubscribe.bind(chan);
+    chan.unsubscribe = function(){
+      try { window.__kfdTrace.push('UNSUB@' + (new Error().stack || '').split('\n').slice(1, 4).join(' | ')); } catch (e) {}
+      return _origUnsub();
+    };
     chan
       .on('broadcast', { event: 'msg' }, function(m){ if (m && m.payload) onMsg(m.payload); })
       .on('presence', { event: 'join' }, function(){ supaSync(); supaAnnounce(false); })
       .on('presence', { event: 'leave' }, function(){ supaSync(); supaAnnounce(false); })
       .on('presence', { event: 'sync' }, supaSync)
       .subscribe(function(status){
-        if (status === 'SUBSCRIBED') supaSync();
+        if (status === 'SUBSCRIBED'){
+          /* 死锁修复：即刻 track 自己 presence，唔係永遠冇 peers、永遠卡「連接中」 */
+          chan.track({ cid: myCid, ts: myTs, slot: mySlot >= 0 ? mySlot : -1, n: chosenPlayers, name: myName });
+          supaSync();
+        }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'){
           setStat('⚠ Supabase 連線失敗：檢查 URL／anon key，同埋專案要啟用 Realtime');
         }
@@ -3869,18 +3912,22 @@ const Net = (function(){
     roomCode = '';
     updateNetTag(); updateLobby();
   }
-  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY, tick: function(now){
+  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY,
+    __dbg: function(){ return { mode: mode, room: roomCode, chan: chan ? chan.state : null, presence: chan ? chan.presenceState() : null }; },
+    tick: function(now){
     lobbyTick(now); autoTick(now);
     if (autoOn && phase !== 'ready') stopAuto();
     if (mode === 'supa'){
       if (netRole === 'host' && (phase === 'play' || phase === 'count') && now - beat > 200){
-        beat = now; send({ t: 'state', s: buildSnapshot() });
+        beat = now; send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
       }
       return;
     }
     if (netRole === 'host' && phase === 'play' && now - beat > 90){ beat = now; send({ t: 'state', s: buildSnapshot() }); }
   }};
 })();
+window.__NET = Net.__dbg;
+window.__SNAP = function(){ try { return buildSnapshot(); } catch (e) { return { __err: String(e) }; } };
 
 const QP = new URLSearchParams(location.search);
 $('roomIn').value = QP.get('room') || '';
@@ -3979,10 +4026,12 @@ if (WARM > 0){
 function loop(now){
   requestAnimationFrame(loop);
   try {
+    window.__curStage = 'count';
     if (!lastT) lastT = now;
     const dt = Math.min((now - lastT) / 1000, 0.05);
     lastT = now;
     if (phase === 'count' && netRole !== 'guest') tickCountdown(dt);
+    window.__curStage = 'hold';
     if (hold){
       if (phase !== 'play') hold = null;
       else if (now >= hold.next){
@@ -3992,11 +4041,17 @@ function loop(now){
         }
       }
     }
+    window.__curStage = 'update';
     if (phase === 'play' && netRole !== 'guest') update(dt, now);
-    else if (netRole === 'guest'){ updateSkills(dt); syncHud(); updateCards(); updatePill(); }
-    Net.tick(now);
-    updateVisuals(dt, now);
-    applyCamera();
+    else if (netRole === 'guest'){
+      window.__curStage = 'guestSkills'; updateSkills(dt);
+      window.__curStage = 'syncHud'; syncHud();
+      window.__curStage = 'updateCards'; updateCards();
+      window.__curStage = 'updatePill'; updatePill();
+    }
+    window.__curStage = 'netTick'; Net.tick(now);
+    window.__curStage = 'updateVisuals'; updateVisuals(dt, now);
+    window.__curStage = 'applyCamera'; applyCamera();
     if (hitShake > 0){
       hitShake = Math.max(0, hitShake - dt * 1.2);
       camera.position.x += (Math.random() - 0.5) * hitShake;
@@ -4006,8 +4061,10 @@ function loop(now){
   } catch (err){
     if (!window.__kfdErrShown){
       window.__kfdErrShown = true;
-      showErrOverlay(err && (err.stack || err.message) || String(err));
+      const txt = ((err && err.stack) || (err && err.message) || String(err)).split('\n').slice(0, 4).join('\n');
+      showErrOverlay(txt);
     }
+    window.__lastStage = window.__curStage; window.__lastErr = String(err);
     throw err;
   }
 }
