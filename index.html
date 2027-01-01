@@ -545,13 +545,13 @@ const FORMS = [
   { id: 'shield', icon: '🛡', name: '方陣', desc: '減傷 15%' },
   { id: 'spread', icon: '🏹', name: '散兵', desc: '弓兵攻速＋25%' }
 ];
-const PROD = { sword: 0.55, arch: 0.45, pike: 0.35 };
+const PROD = { sword: 0.455, arch: 0.455, pike: 0.455 };  /* 每種兵基準 2 秒一隻；分段加速見 update() 內 spawnMult */
 const RATE_SUM = PROD.sword + PROD.arch + PROD.pike;
 const T = {
-  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.55, ranged:false, beats:'arch' },
-  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:1.75, spd:0.85, cd:0.80, ranged:true,  beats:'pike' },
-  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:0.65, ranged:false, beats:'sword' },
-  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:0.60, ranged:false, beats:null }
+  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.75, ranged:false, beats:'arch' },
+  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:1.75, spd:0.85, cd:1.00, ranged:true,  beats:'pike' },
+  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:0.85, ranged:false, beats:'sword' },
+  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:0.80, ranged:false, beats:null }
 };
 const TYPEKEYS = ['sword','arch','pike'];
 
@@ -902,7 +902,7 @@ const gTip = new THREE.ConeGeometry(0.055, 0.16, 6);
 const gPennant = new THREE.BoxGeometry(0.09, 0.12, 0.015);
 const gHood = new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.64);
 const gClub = new THREE.BoxGeometry(0.055, 0.26, 0.055);
-const gArrow = new THREE.CylinderGeometry(0.028, 0.018, 0.34, 6);
+const gArrow = new THREE.CylinderGeometry(0.042, 0.026, 0.50, 6);
 const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
 
 const unitGeoCache = {};
@@ -1262,7 +1262,7 @@ function hitEntity(att, tgt){
   const dmg = T[att.type].dmg * att.troops * mult;
   tgt.hp -= dmg;
   tgt.hitT = 0.20;
-  sparkBurst(tgt.x, 0.52, tgt.z, mult >= 1.3 ? 0xff8f6b : 0xffe066, 5);
+  sparkBurst(tgt.x, 0.52, tgt.z, mult >= 1.3 ? 0xff8f6b : 0xffe066, 8);
   if (att.faction === mySlot || tgt.faction === mySlot || mult >= 1.3)
     dmgPop(tgt.x, tgt.z, dmg, mult >= 1.3 ? '#ff9f43' : (att.faction === mySlot ? '#ffe066' : '#ff8080'));
   Snd.hit();
@@ -1276,7 +1276,7 @@ function shootArrow(att, tgt){
   let mult = counterMult('arch', tgt.type) * formDef(tgt);
   if (att.group && att.group.ambush){ mult *= 1.35; att.group.ambush = 0; }
   const dmg = T.arch.dmg * att.troops * mult;
-  const dur = Math.max(0.12, Math.hypot(tgt.x - att.x, tgt.z - att.z) / 6.5);
+  const dur = Math.max(0.16, Math.hypot(tgt.x - att.x, tgt.z - att.z) / 4.2);
   arrows.push({ m: m, x0: att.x, z0: att.z, tgt: tgt, t: 0, dur: dur, dmg: dmg, faction: att.faction });
   sparkBurst(att.x, 0.55, att.z, 0xffffff, 2);
   Snd.arrow();
@@ -1302,7 +1302,7 @@ function updateArrows(dt){
     }
     const k = a.t / a.dur;
     const tx = a.tgt ? a.tgt.x : a.x0, tz = a.tgt ? a.tgt.z : a.z0;
-    const ax = a.x0 + (tx - a.x0) * k, ay = 0.55 + Math.sin(Math.PI * k) * 0.42, az = a.z0 + (tz - a.z0) * k;
+    const ax = a.x0 + (tx - a.x0) * k, ay = 0.55 + Math.sin(Math.PI * k) * 0.55, az = a.z0 + (tz - a.z0) * k;
     a.m.position.set(ax, ay, az);
     a.m.rotation.y = Math.atan2(tx - a.x0, tz - a.z0);
     a.m.rotation.x = Math.PI / 2;
@@ -1654,7 +1654,7 @@ function updatePlayerEntity(dt, e){
   const formCd = (g.form === 'spread' && T0.ranged) ? 0.8 : 1;
   const spd = T0.spd * SPEEDM * formSpd * (boost ? 1.5 : 1);
   if (e.cd > 0) e.cd -= dt * (boost ? 1.3 : 1) / formCd;
-  if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 5);
+  if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 3.2);
   e.moving = 0;
   const op = g.orderPoint || { x: g.x, z: g.z };
   const rp = rallyOf(g.owner);
@@ -1898,7 +1898,7 @@ function updateEntities(dt){
     }
     const boost = skOf(e.faction).sprint.active > 0;
     if (e.cd > 0) e.cd -= dt * (boost ? 1.3 : 1);
-    if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 5);
+    if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 3.2);
     e.moving = 0;
 
     if (e.target){
@@ -2312,9 +2312,11 @@ function update(dt, now){
     if (c.owner < 0) continue;
     if (c.home && !c.alive) continue;
     const k = c.rate;
-    c.pool.sword = (c.pool.sword || 0) + PROD.sword * k * dt;
-    c.pool.arch  = (c.pool.arch  || 0) + PROD.arch  * k * dt;
-    c.pool.pike  = (c.pool.pike  || 0) + PROD.pike  * k * dt;
+    /* 生成節奏分段：頭 1 分鐘 2 秒一隻 → 中段 1.5 秒 → 最後 1 分鐘 1 秒 */
+    const sm = elapsed < 60 ? 1 : elapsed < 120 ? 1.3333 : 2;
+    c.pool.sword = (c.pool.sword || 0) + PROD.sword * k * dt * sm;
+    c.pool.arch  = (c.pool.arch  || 0) + PROD.arch  * k * dt * sm;
+    c.pool.pike  = (c.pool.pike  || 0) + PROD.pike  * k * dt * sm;
   }
 
   aiStep(dt);
@@ -2433,16 +2435,16 @@ function updateEntityVisuals(dt, now){
     }
 
     if (e.atk > 0){
-      // 揮擊：蓄力 → 斬 → 收勢
+      // 揮擊：蓄力 → 斬 → 收勢（加大幅度令「打緊人」一目了然）
       const k = 1 - e.atk;
       const sw = Math.sin(Math.PI * k);
-      yaw = e.face + (k - 0.35) * 1.6 * sw;
-      dx += Math.sin(e.face) * e.atk * 0.36;
-      dz += Math.cos(e.face) * e.atk * 0.36;
-      dy += e.atk * 0.10;
-      sx *= 1 + 0.22 * sw;
-      sy *= 1 + 0.10 * sw;
-      pitch += 0.28 * sw;
+      yaw = e.face + (k - 0.35) * 2.1 * sw;
+      dx += Math.sin(e.face) * e.atk * 0.50;
+      dz += Math.cos(e.face) * e.atk * 0.50;
+      dy += e.atk * 0.14;
+      sx *= 1 + 0.30 * sw;
+      sy *= 1 + 0.14 * sw;
+      pitch += 0.36 * sw;
     }
 
     if (e.hitT > 0){
@@ -2571,16 +2573,16 @@ function getSlash(i){
 }
 function updateSlashes(){
   let n = 0;
-  for (let i = 0; i < entities.length && n < 16; i++){
+  for (let i = 0; i < entities.length && n < 24; i++){
     const e = entities[i];
-    if (!e.alive || e.atk < 0.35 || T[e.type].ranged) continue;
+    if (!e.alive || e.atk < 0.22 || T[e.type].ranged) continue;
     const s = getSlash(n++);
     s.visible = true;
-    const k = (1 - e.atk) / 0.65;
+    const k = (1 - e.atk) / 0.78;
     s.position.set(e.x + Math.sin(e.face) * 0.30, 0.62 + e.atk * 0.08, e.z + Math.cos(e.face) * 0.30);
     s.rotation.set(-Math.PI / 2, e.face - Math.PI / 2, 0);
-    s.scale.setScalar(US * (0.75 + Math.sin(Math.min(1, k) * Math.PI) * 0.55));
-    s.material.opacity = 0.35 + e.atk * 0.6;
+    s.scale.setScalar(US * (0.90 + Math.sin(Math.min(1, k) * Math.PI) * 0.75));
+    s.material.opacity = 0.45 + e.atk * 0.55;
   }
   for (let i = n; i < slashPool.length; i++) slashPool[i].visible = false;
 }
