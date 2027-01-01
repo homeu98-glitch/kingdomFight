@@ -1678,7 +1678,12 @@ function updatePlayerEntity(dt, e){
       }
       return;
     }
-    /* 範圍外：唔追，跌落下面照進攻令／移動令行 */
+    /* AoE 式自動排位：敵人喺交戰圈內（1.75）就自動行入攻擊距離開打
+       —— 前排打緊、後排沿人牆滑行補位，前排死咗後排即刻補上 */
+    const mv = Math.min(d - T0.range * 0.92, spd * dt);
+    slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
+    e.moving = 1;
+    return;
   }
 
   // 進攻令：行去指定敵城／敵軍，到步自動攻城
@@ -1701,7 +1706,7 @@ function updatePlayerEntity(dt, e){
     }
     const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz) || 0.001;
     e.face = Math.atan2(dx, dz);
-    const reach = city ? 1.18 : DETECT_PLAYER * 0.88;
+    const reach = city ? Math.max(1.18, T0.range * 0.9) : DETECT_PLAYER * 0.88;
     if (d > reach){
       const mv = Math.min(d - reach, spd * dt);
       slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
@@ -1976,6 +1981,11 @@ function slideMove(e, nx, nz){
   if (tryMove(e, nx, nz)) return true;
   if (tryMove(e, nx, e.z)) return true;   /* 沿 x 滑 */
   if (tryMove(e, e.x, nz)) return true;   /* 沿 z 滑 */
+  /* 切線繞行：沿人牆兩側斜入，令後排可以旋轉補位（AoE 式） */
+  const dx = nx - e.x, dz = nz - e.z, l = Math.hypot(dx, dz) || 1;
+  const tx = -dz / l, tz = dx / l;
+  if (tryMove(e, e.x + dx * 0.55 + tx * 0.45, e.z + dz * 0.55 + tz * 0.45)) return true;
+  if (tryMove(e, e.x + dx * 0.55 - tx * 0.45, e.z + dz * 0.55 - tz * 0.45)) return true;
   return false;                            /* 完全被擋：排隊等 */
 }
 
