@@ -524,10 +524,10 @@ const FORMS = [
 const PROD = { sword: 0.55, arch: 0.45, pike: 0.35 };
 const RATE_SUM = PROD.sword + PROD.arch + PROD.pike;
 const T = {
-  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.46, spd:1.05, cd:0.55, ranged:false, beats:'arch' },
+  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.55, ranged:false, beats:'arch' },
   arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:1.75, spd:0.85, cd:0.80, ranged:true,  beats:'pike' },
-  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.56, spd:0.80, cd:0.65, ranged:false, beats:'sword' },
-  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.46, spd:0.70, cd:0.60, ranged:false, beats:null }
+  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:0.65, ranged:false, beats:'sword' },
+  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:0.60, ranged:false, beats:null }
 };
 const TYPEKEYS = ['sword','arch','pike'];
 
@@ -1342,17 +1342,17 @@ function formationOffset(i, form, total){
   if (form === 'shield'){
     const side = Math.max(2, Math.ceil(Math.sqrt(total || 9)));
     const row = Math.floor(i / side), col = i % side;
-    return { x: (col - (side - 1) / 2) * 0.42, z: (row - (side - 1) / 2) * 0.42 };
+    return { x: (col - (side - 1) / 2) * 0.48, z: (row - (side - 1) / 2) * 0.48 };
   }
   if (form === 'spread'){
-    const r = 0.40 + Math.sqrt(i) * 0.34;
+    const r = 0.50 + Math.sqrt(i) * 0.38;
     const a = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.30;
     return { x: Math.sin(a) * r * 1.35, z: -Math.cos(a) * r * 0.62 };
   }
   // rush：箭頭楔形，前排窄、後排闊
   const row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2);
   const idx = i - (row * (row + 1)) / 2;
-  return { x: (idx - row / 2) * 0.44, z: -row * 0.34 };
+  return { x: (idx - row / 2) * 0.50, z: -row * 0.42 };
 }
 function applyFormation(g, form){
   if (!g || g.dead || g.kind !== 'player') return;
@@ -1638,10 +1638,14 @@ function updatePlayerEntity(dt, e){
   const rp = rallyOf(g.owner);
 
   // 打架自動：敵人入咗攻擊範圍就站定自動攻擊，唔會自己走位追擊
-  if (e.target && !e.target.alive) e.target = null;
-  if (!e.target || Math.hypot(e.target.x - e.x, e.target.z - e.z) > DETECT_PLAYER * 1.4){
-    e.target = nearestHostile(e, DETECT_PLAYER);
+  let td = e.target ? Math.hypot(e.target.x - e.x, e.target.z - e.z) : Infinity;
+  if (e.target && (!e.target.alive || td > DETECT_PLAYER * 1.4)) e.target = null;
+  /* 目標超出射程就重新索最近嘅敵人（唔會黏住遠目標而打唔到近身嗰個） */
+  if (e.target && td > T0.range){
+    const nt = nearestHostile(e, DETECT_PLAYER);
+    if (nt && nt !== e.target){ e.target = nt; td = Math.hypot(nt.x - e.x, nt.z - e.z); }
   }
+  if (!e.target) e.target = nearestHostile(e, DETECT_PLAYER);
   if (e.target){
     const t = e.target, dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz) || 0.001;
     e.face = Math.atan2(dx, dz);
@@ -1910,7 +1914,7 @@ function updateEntities(dt){
 
 /* 兵與兵之間互相推開，唔會疊埋一舊（每隻兵獨立 collider） */
 function separateEntities(){
-  const MIN = 0.38, MIN2 = MIN * MIN, ITER = 2;
+  const MIN = 0.46, MIN2 = MIN * MIN, ITER = 3;
   const n = entities.length;
   for (let it = 0; it < ITER; it++){
     for (let i = 0; i < n; i++){
@@ -1924,7 +1928,7 @@ function separateEntities(){
         if (d2 >= MIN2) continue;
         let d = Math.sqrt(d2);
         if (d < 0.0001){ dx = 0.03; dz = 0.02; d = 0.036; }
-        const push = (MIN - d) * 0.5;
+        const push = (MIN - d) * 0.6;
         const ux = dx / d, uz = dz / d;
         a.x -= ux * push; a.z -= uz * push;
         b.x += ux * push; b.z += uz * push;
