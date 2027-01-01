@@ -90,7 +90,23 @@ function waitPort(url){ return new Promise((res)=>{ let n=0; (function ping(){ h
     assert(slim.allLabelsHidden, 'unit group head labels hidden');
     assert(slim.pill.length < 30, 'bottom hint slim: ' + slim.pill);
 
-    // 6. 魔鬼大王：30 秒無死兵自動降臨、可控、60 秒壽命、一局一次
+    // 6. 中央召喚圈：填滿進度視覺（圈慢慢填滿）
+    await p.evaluate(() => {
+      window.__HURT(1, 99); window.__HURT(2, 99); window.__HURT(3, 99);
+      window.__SPAWNF(0, 'sword', 3, 0, 0);
+      window.__DEVILSET({ done: false, active: false, holder: 0, holdT: 15, deathBase: window.__DEVILDEATHS(0), life: 0, eid: -1 });
+    });
+    await p.evaluate(() => {
+      const g = window.__G().groups.find(x => x.owner === 0 && x.kind === 'player');
+      if (g) window.__CMD({ c: 'order', gid: g.id, x: 0, z: 0 });
+    });
+    await p.waitForTimeout(500);
+    const fill = await p.evaluate(() => window.__SKYDARK());
+    const barFill = await p.evaluate(() => window.__TARGETBAR());
+    assert(fill.fill > 0.5, 'summoning circle fills up gradually as troops stand on it (fill=' + fill.fill + ')');
+    assert(barFill.text.indexOf('召喚圈') >= 0, 'bottom bar shows summoning-circle progress: ' + barFill.text);
+
+    // 6b. 魔皇：30 秒無死兵自動降臨、可控、60 秒壽命、一局一次
     const initDevil = await p.evaluate(() => window.__DEVIL());
     assert(initDevil.done === false && initDevil.active === false, 'devil not spawned at start');
     await p.evaluate(() => {
@@ -100,15 +116,35 @@ function waitPort(url){ return new Promise((res)=>{ let n=0; (function ping(){ h
       window.__DEVILSET({ done: false, active: false, holder: 0, holdT: 29.6, deathBase: window.__DEVILDEATHS(0), life: 0, eid: -1 });
     });
     await p.waitForTimeout(900);
-    const spawned = await p.evaluate(() => ({ d: window.__DEVIL(), pos: window.__DEVILPOS(), bar: window.__TARGETBAR() }));
+    const spawned = await p.evaluate(() => ({ d: window.__DEVIL(), pos: window.__DEVILPOS(), bar: window.__TARGETBAR(), fall: window.__DEVILFALL() }));
     assert(spawned.d.done && spawned.d.active && spawned.d.owner === 0, '30s sole hold with zero friendly deaths spawns Devil King for holder');
-    assert(spawned.pos && spawned.pos.hp === 460 && spawned.pos.faction === 0 && spawned.pos.gid > 0,
+    assert(spawned.pos && spawned.pos.hp === 520 && spawned.pos.faction === 0 && spawned.pos.gid > 0,
       'Devil King is a controllable player-squad entity (' + JSON.stringify(spawned.pos) + ')');
+    assert(spawned.fall > 0, 'Demon King starts descending from the sky (' + spawned.fall + 's left)');
     await p.evaluate(() => { const pos = window.__DEVILPOS(); if (pos) window.__CMD({ c: 'order', gid: pos.gid, x: 0, z: 0 }); });
-    await p.waitForTimeout(200);
+    await p.waitForTimeout(1400);
+    const sky = await p.evaluate(() => ({ s: window.__SKYDARK(), fall: window.__DEVILFALL() }));
+    assert(sky.fall < 0.08 && sky.s.dark > 0.45 && sky.s.bg !== '2ea8d4' && parseFloat(sky.s.ov) > 0.4,
+      'Demon King landed and the whole sky turned dark (' + JSON.stringify(sky) + ')');
     const devilBar = await p.evaluate(() => window.__TARGETBAR());
-    assert(devilBar.cls.indexOf('dev') >= 0 && devilBar.text.indexOf('魔鬼大王') >= 0, 'bottom bar shows Devil King countdown: ' + devilBar.text);
-    assert((await p.evaluate(() => window.__DEVILSPAWN(1))) === false, 'Devil King spawns only ONCE per match');
+    assert(devilBar.cls.indexOf('dev') >= 0 && devilBar.text.indexOf('魔皇') >= 0, 'bottom bar shows Demon King countdown: ' + devilBar.text);
+    assert((await p.evaluate(() => window.__DEVILSPAWN(1))) === false, 'Demon King spawns only ONCE per match');
+    // 魔皇遠程法術：5 米外敵兵會被射中，魔皇自己唔會行埋去
+    await p.evaluate(() => window.__SPAWNF(1, 'sword', 3, 0, 5));
+    const hp0 = await p.evaluate(() => window.__SNAP().u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1).reduce((s, a) => s + Number(a[5]), 0));
+    let maxBolts = 0;
+    for (let i = 0; i < 22; i++){
+      await p.waitForTimeout(100);
+      const b = await p.evaluate(() => window.__DEVILBOLTS());
+      if (b > maxBolts) maxBolts = b;
+    }
+    const ranged = await p.evaluate((hp0) => {
+      const hp1 = window.__SNAP().u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1).reduce((s, a) => s + Number(a[5]), 0);
+      const pos = window.__DEVILPOS();
+      return { hp0, hp1, devilDist: pos ? Math.hypot(pos.x, pos.z) : 99 };
+    }, hp0);
+    assert(maxBolts > 0 && ranged.hp1 < ranged.hp0 - 10 && ranged.devilDist < 2.2,
+      'Demon King casts ranged spells at 5m (bolts=' + maxBolts + ', enemy hp ' + ranged.hp0 + '~ -> ' + ranged.hp1.toFixed(0) + ', stayed at ' + ranged.devilDist.toFixed(2) + 'm)');
     await p.screenshot({ path: '_p10_devil.png' });
 
     // 魔鬼大王指揮：可以直接下 order

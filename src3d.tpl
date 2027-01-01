@@ -81,6 +81,7 @@
   .clabel.me .cname{color:#ffe066}
   .clabel.dead{opacity:.55;filter:grayscale(1)}
   #cv{transition:filter .8s ease}
+  #demonSky{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 42%, rgba(150,58,224,.30) 0%, rgba(44,14,88,.78) 26%, rgba(8,3,20,.95) 62%, rgba(2,1,6,.985) 100%)}
   body.dead-view #cv{filter:grayscale(1) brightness(.84)}
   body.dead-view #handFooter, body.dead-view #cmdBar, body.dead-view #skills, body.dead-view #ultBox, body.dead-view #superUltBtn{filter:grayscale(1) brightness(.82);pointer-events:none !important;opacity:.62}
   #deadOverlayBar{position:absolute;left:50%;top:36px;transform:translateX(-50%);z-index:6;background:rgba(18,22,32,.9);border:2px solid rgba(255,255,255,.28);color:#eef3fc;border-radius:999px;padding:6px 15px;font-size:12.5px;font-weight:900;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;pointer-events:none}
@@ -704,6 +705,7 @@
 
   <main id="stage">
     <canvas id="cv"></canvas>
+    <div id="demonSky"></div>
     <div id="labels"></div>
     <div id="selbox"></div>
     <div id="eliteWrap"><div id="eliteBar"><i></i></div><div id="eliteTxt">精英充能 0/12</div></div>
@@ -760,7 +762,7 @@
         <div class="rule"><span class="ri">3</span><div><b>💰 執幣建塔升級</b>　小兵陣亡會<b>爆金幣落地</b>，兵行過去就執到（任何人嘅兵都執得！），佔城再爆 <b>5 個金幣</b>！右側 <b>🗼</b> 建箭塔、<b>⬆</b> 升級兵種</div></div>
         <div class="rule"><span class="ri">4</span><div><b>⚡ 賽亞人進化</b>　同一兵團入面同款兵滿 <b>20 隻</b>會自動 1.5 秒金光變身合成 1 隻<b>高級大兵</b>；再儲滿 <b>5 隻高級大兵</b>合成 1 隻<b>終極神兵</b>！</div></div>
         <div class="rule"><span class="ri">5</span><div><b>🃏 拖卡法術＋超級大招</b>　底部 <b>4 張法術卡直接拖落場地</b>（用完自動隨機補新卡）；<b>每 1 分鐘</b>隨機 1 人抽中全圖超級大招，<b>只影響別人</b>！</div></div>
-        <div class="rule"><span class="ri">6</span><div><b>😈 中央魔鬼大王</b>　任何人獨佔中央圓點 <b>30 秒</b>冇死兵，即可指揮 <b>魔鬼大王 60 秒</b>（一局一次）。3 分鐘後進入 <b>DEATH MATCH</b>：唔再生兵、速度 ×2</div></div>
+        <div class="rule"><span class="ri">6</span><div><b>👑 中央魔皇召喚</b>　兵企喺中央召喚圈會慢慢填滿，填滿 <b>30 秒</b>（期間冇死兵）魔皇由天而降、天變黑，可用 <b>遠程法術</b>，指揮 <b>60 秒</b>（一局一次）。3 分鐘後 <b>DEATH MATCH</b>：唔再生兵、速度 ×2</div></div>
         <div class="rule"><span class="ri">7</span><div><b>🛸 怪事連連・計分</b>　隨機 UFO 吸人傳送、殭屍咬兵、隕石雨、龍捲風、暴走小黃雞生金蛋！<b>時間到未分勝負就比殺敵數</b>（法術同塔都唔傷城堡血）</div></div>
       </div>
       <div class="netrow"><span>多人房號</span><input id="roomIn" maxlength="8" placeholder="留空＝單機" autocomplete="off"><button id="netJoin">連線</button></div>
@@ -1312,7 +1314,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x2ea8d4);
 scene.fog = new THREE.Fog(0x2ea8d4, 170, 320);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 300);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x7cc48a, 0.82));
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x7cc48a, 0.82);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xfff3da, 0.52);
 sun.position.set(6, 12, 7);
 scene.add(sun);
@@ -1812,16 +1815,20 @@ const TOWER = { home: { stone: towerStoneGeo(true), color: towerColorGeo(true) }
 let cities = [], groups = [], entities = [], arrows = [], sparks = [];
 let elapsed = 0, timeLeft = ROUND, deathMatch = false;   /* 3 分鐘到转入 Death Match：唔再生兵、移速 ×2、打到剩一国 */
 /* 中央圓點魔鬼大王：獨佔 30 秒且呢段時間冇死兵 → 生成 60 秒可控 Boss，一局一次 */
-const DEVIL_ZONE_R = 3.35, DEVIL_HOLD_NEED = 30, DEVIL_LIFE = 60;
-const DEVIL_HP = 460, DEVIL_DMG = 90, DEVIL_CITY_DMG = 9, DEVIL_SPD = 1.35, DEVIL_RANGE = 1.55, DEVIL_ROF = 1.25;
+const DEVIL_ZONE_R = 3.35, DEVIL_HOLD_NEED = 30, DEVIL_LIFE = 60, DEVIL_FALL_T = 1.7, DEVIL_FALL_H = 17;
+const DEVIL_HP = 520, DEVIL_DMG = 72, DEVIL_CITY_DMG = 11, DEVIL_SPD = 1.5, DEVIL_RANGE = 7.6, DEVIL_ROF = 0.9;
 const DEVIL_TROOPS = 8, DEVIL_ARMOR = 0.45;
 let factionDeaths = [];
 let devilState = { done: false, active: false, owner: -1, holder: -1, holdT: 0, life: 0, deathBase: 0, eid: -1 };
+let devilFall = 0;    /* >0：魔皇仲喺天上降落（秒） */
+let devilBolts = [];  /* 魔皇遠程法術彈 */
+let skyDark = 0, skyApplied = false;
+const SKY_DAY_C = new THREE.Color(0x2ea8d4), SKY_DARK_C = new THREE.Color(0x0b0618);
 let running = false, over = false;
 let phase = 'ready';               // ready | count | play | end
 let countT = 0, countShown = '';
 let stats = { spawns: 0, holds: 0, kills: 0, captures: 0 };
-let playerRing, targetRing, devilZoneRing, nextGid = 1;
+let playerRing, targetRing, devilZoneRing, devilFill = null, nextGid = 1;
 let tickerTimer = 0, alertTimer = 0;
 let cw = 0, ch = 0;
 let curTarget = null;
@@ -2075,6 +2082,11 @@ function decorateDevilMesh(e){
   foot.rotation.x = -Math.PI / 2; foot.position.y = 0.03; foot.scale.setScalar(1.25); add(foot);
   const cape = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 7, 1, true), devilHornMat);
   cape.position.set(0, 0.28, -0.14); cape.rotation.x = 0.24; add(cape);
+  /* 魔皇皇冠：三支紫紅尖刺 */
+  for (let i = -1; i <= 1; i++){
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 5), devilEyeMat);
+    sp.position.set(i * 0.11, 0.82 + (i === 0 ? 0.07 : 0), 0.01); add(sp);
+  }
 }
 function makeEntity(typeKey, faction, troops, elite, giant, tier, devil){
   tier = tier || (giant ? 2 : 0);
@@ -2091,7 +2103,7 @@ function makeEntity(typeKey, faction, troops, elite, giant, tier, devil){
     cr.position.set(0, 0.76, 0); cr.scale.setScalar(0.62);
     mesh.add(cr);
   }
-  const BS = devil ? US * 2.7 : US * TIER_SCALE[tier] * (elite && tier === 0 ? 1.24 : 1);
+  const BS = devil ? US * 3.15 : US * TIER_SCALE[tier] * (elite && tier === 0 ? 1.24 : 1);
   mesh.userData.baseScale = BS;
   mesh.position.set(0, GROUND, 0);
   mesh.scale.setScalar(BS);
@@ -2124,8 +2136,9 @@ function killEntity(e, byFaction){
   if (e.faction >= 0) factionDeaths[e.faction] = (factionDeaths[e.faction] || 0) + 1;
   if (e.devil){
     devilState.active = false; devilState.eid = -1; devilState.life = 0;
+    devilFall = 0;
     ringFx(e.x, e.z, 0xb56bff, 4.5, 0.7); sparkBurst(e.x, 1.2, e.z, 0xff6bd6, 30);
-    say('😈 <b>魔鬼大王消失咗</b>');
+    say('👑 <b>魔皇消失咗</b>');
   }
   if (netRole !== 'guest' && byFaction !== null && byFaction !== undefined && (e.troops || 0) > 0.01) dropCoinsForEntity(e);
   if (byFaction >= 0 && byFaction !== e.faction){
@@ -2226,6 +2239,65 @@ function updateArrows(dt){
     a.m.rotation.x = Math.PI / 2;
     if (Math.random() < 0.65) spark(ax, ay, az, 0xfff3b0);
   }
+}
+
+/* ================= 魔皇遠程法術彈 ================= */
+const devilOrbGeo = new THREE.SphereGeometry(0.30, 10, 8);
+const devilOrbMat = new THREE.MeshBasicMaterial({ color: 0xd98bff });
+const devilOrbCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff0ff });
+function spawnDevilBoltVisual(x0, z0, tx, tz, faction, tgt){
+  const grp = new THREE.Group();
+  grp.add(new THREE.Mesh(devilOrbGeo, devilOrbMat));
+  const core = new THREE.Mesh(devilOrbGeo, devilOrbCoreMat); core.scale.setScalar(0.45); grp.add(core);
+  grp.position.set(x0, GROUND + 1.7, z0);
+  scene.add(grp);
+  const d = Math.hypot(tx - x0, tz - z0);
+  devilBolts.push({ m: grp, x0: x0, z0: z0, tx: tx, tz: tz, t: 0, dur: Math.max(0.24, d / 11), faction: faction, tgt: tgt || null });
+  ringFx(x0, z0, 0xb56bff, 1.1, 0.3);
+  try { Snd.arrow(); } catch (err) {}
+}
+function devilCastBolt(e, tgt){
+  let tx, tz;
+  if (tgt && typeof tgt.x === 'number'){ tx = tgt.x; tz = tgt.z; }
+  else { tx = e.x + Math.sin(e.face) * 4.5; tz = e.z + Math.cos(e.face) * 4.5; }
+  spawnDevilBoltVisual(e.x, e.z, tx, tz, e.faction, tgt);
+  sparkBurst(e.x, 1.4, e.z, 0xc77dff, 6);
+}
+function updateDevilBolts(dt){
+  for (let i = devilBolts.length - 1; i >= 0; i--){
+    const b = devilBolts[i];
+    b.t += dt;
+    const k = Math.min(1, b.t / b.dur);
+    const x = b.x0 + (b.tx - b.x0) * k, z = b.z0 + (b.tz - b.z0) * k;
+    const y = GROUND + 0.3 + 1.5 * (1 - k) + Math.sin(k * Math.PI) * 1.3;
+    b.m.position.set(x, y, z);
+    b.m.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.55);
+    if (Math.random() < 0.8) spark(x, y, z, 0xc77dff);
+    if (k < 1) continue;
+    scene.remove(b.m);
+    devilBolts.splice(i, 1);
+    devilBoltImpact(b);
+  }
+}
+function devilBoltImpact(b){
+  const rad = 1.9;
+  for (let i = 0; i < entities.length; i++){
+    const o = entities[i];
+    if (!o.alive || o.faction === b.faction || o.voided || o.devil || (o.invisT || 0) > 0) continue;
+    const d = Math.hypot(o.x - b.tx, o.z - b.tz);
+    if (d > rad) continue;
+    const dm = DEVIL_DMG * (1 - 0.4 * (d / rad)) / defMult(o);
+    o.hp -= dm; o.hitT = 0.24;
+    pushEntityOut(o, o.x - b.tx, o.z - b.tz, 0.35);
+    if (b.faction === mySlot || o.faction === mySlot) dmgPop(o.x, o.z, dm, '#e08cff');
+    if (o.hp <= 0) killEntity(o, b.faction);
+  }
+  ringFx(b.tx, b.tz, 0xb56bff, rad * 1.08, 0.45);
+  ringFx(b.tx, b.tz, 0xff5b9e, 1.15, 0.3);
+  sparkBurst(b.tx, 0.55, b.tz, 0xc77dff, 18);
+  if (Math.hypot(b.tx - cam.x, b.tz - cam.z) < 12) hitShake = Math.max(hitShake, 0.18);
+  try { Snd.boom(); } catch (err) {}
+  if (netRole === 'host') broadcastEv({ k: 'fx', f: { kind: 'devilBoom', x: b.tx, z: b.tz } });
 }
 
 /* ================= 部隊（group） ================= */
@@ -2879,8 +2951,18 @@ function playFx(f){
     return;
   }
   if (f.kind === 'devilSpawn'){
-    ringFx(f.x, f.z, 0xb56bff, 4.2, 0.75); ringFx(f.x, f.z, 0xff5b9e, 2.6, 0.55);
-    sparkBurst(f.x, 1.0, f.z, 0xc77dff, 30);
+    devilFall = DEVIL_FALL_T;
+    hitShake = Math.max(hitShake, 0.4);
+    ringFx(f.x, f.z, 0xb56bff, DEVIL_ZONE_R * 1.5, 0.9); ringFx(f.x, f.z, 0xff5b9e, 3.0, 0.6);
+    sparkBurst(f.x, 5.2, f.z, 0xc77dff, 40);
+    try { Snd.boom(); } catch (err) {}
+    return;
+  }
+  if (f.kind === 'devilBoom'){
+    /* 魔皇法術落點爆炸（guest 端） */
+    ringFx(f.x, f.z, 0xb56bff, 2.05, 0.45); ringFx(f.x, f.z, 0xff5b9e, 1.15, 0.3);
+    sparkBurst(f.x, 0.55, f.z, 0xc77dff, 18);
+    if (Math.hypot(f.x - cam.x, f.z - cam.z) < 12) hitShake = Math.max(hitShake, 0.18);
     try { Snd.boom(); } catch (err) {}
     return;
   }
@@ -3316,6 +3398,7 @@ function selectSquad(gid){
   for (let i = 0; i < groups.length; i++){
     const g = groups[i];
     g.sel = (g.kind === 'player' && !g.dead && g.id === gid) ? g.owner : -1;
+    g.selected = (g.sel === mySlot);
   }
   updateSqChip(); updatePill(); updateOrderBar();
 }
@@ -3528,6 +3611,7 @@ function updatePlayerEntity(dt, e){
   const g = e.group, T0 = T[e.type];
   if (!g || g.dead){ killEntity(e, null); return; }
   if (e.frozen > 0){ e.frozen -= dt; e.moving = 0; if (e.cd > 0) e.cd -= dt * 0.25; if (Math.random() < dt * 1.5) spark(e.x, 0.6, e.z, 0x9fdcff); return; }
+  if (e.devil && devilFall > 0){ e.moving = 0; return; }   /* 仲喺天上降落，未落地唔出手 */
   const sk = skOf(g.owner);
   const boost = sk.sprint.active > 0;
   const formSpd = 1, formCd = 1;   /* 陣型只決定排位，唔再加隱性數值 */
@@ -3600,8 +3684,8 @@ function updatePlayerEntity(dt, e){
       slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
       e.moving = 1;
     } else if (city && e.cd <= 0){
-      startUnitAttack(e, null);
-      attackCity(e, city);
+      if (e.devil){ e.cd = 1 / DEVIL_ROF; attackCity(e, city); }
+      else { startUnitAttack(e, null); attackCity(e, city); }
     }
     return;
   }
@@ -3702,10 +3786,10 @@ function updateOrderBar(){
     }
   }
   if (!txt && phase === 'play' && d.done && d.active){
-    txt = '😈 魔鬼大王 ' + Math.ceil(d.life) + 's' + (d.owner === mySlot ? ' · 可指揮' : ' · ' + dispName(d.owner));
+    txt = '👑 魔皇 ' + Math.ceil(d.life) + 's' + (d.owner === mySlot ? ' · 可指揮' : ' · ' + dispName(d.owner));
     cls = 'dev';
-  } else if (!txt && phase === 'play' && !d.done && d.holder >= 0 && d.holdT >= 1){
-    txt = '😈 中央 ' + Math.floor(d.holdT) + '/' + DEVIL_HOLD_NEED + 's' + (d.holder === mySlot ? ' · 唔好死兵' : '');
+  } else if (!txt && phase === 'play' && !d.done && d.holdT >= 1){
+    txt = '👑 召喚圈 ' + Math.floor(d.holdT) + '/' + DEVIL_HOLD_NEED + 's' + (d.holder === mySlot ? ' · 守住!' : '');
     cls = 'dev';
   }
   if (txt !== el._txt){ el.textContent = txt; el._txt = txt; }
@@ -3854,6 +3938,8 @@ function resolveUnitAttack(e){
   if (tgt && (!tgt.alive || Math.hypot(tgt.x - e.x, tgt.z - e.z) > reach + 1.3)) tgt = null;
   if (!tgt) tgt = nearestHostile(e, acquire);
   if (!tgt && !T0.ranged && tier === 0) return;
+
+  if (e.devil){ devilCastBolt(e, tgt); return; }   /* 魔皇：遠程法術彈（唔再係近身重砸） */
 
   if (tier >= 2){
     /* ★★ 終極大兵：重砸範圍傷害 + 衝擊波把其他小兵震開 */
@@ -4223,6 +4309,7 @@ function handleArrival(g, city){
 function attackCity(e, city){
   if (!city || isEmptyHomePlot(city) || (city.home && !city.alive)) return;
   let dmg = e.devil ? DEVIL_CITY_DMG : (T[e.type].dmg * e.troops * CITY_DMG * TIER_DMG[e.tier || 0] * (e.upg ? e.upg.dmg : 1));
+  if (e.devil) spawnDevilBoltVisual(e.x, e.z, city.x, city.z, e.faction, null);
   if (skOf(city.owner).guard.active > 0) dmg *= 0.4;
   city.hp -= dmg;
   city.lastHit = 4.5;
@@ -4508,27 +4595,24 @@ function autoSpawnFromCity(slot, c){
   }
 }
 
-/* ================= 中央圓點：30 秒無死兵 → 魔鬼大王 60 秒（一局一次，房主權威） ================= */
+/* ================= 中央召喚圈：企喺圈入面慢慢填滿 30 秒（期間冇死兵）→ 魔皇由天而降 60 秒（一局一次，房主權威） ================= */
 function spawnDevilKing(slot){
   if (devilState.done || !cities[slot] || !cities[slot].alive) return false;
-  let cx = 0, cz = 0, n = 0;
-  for (let i = 0; i < entities.length; i++){
-    const e = entities[i];
-    if (e.alive && e.faction === slot && !e.devil && e.x * e.x + e.z * e.z <= DEVIL_ZONE_R * DEVIL_ZONE_R){ cx += e.x; cz += e.z; n++; }
-  }
-  if (n){ cx /= n; cz /= n; } else { cx = 0; cz = 0; }
+  const cx = 0, cz = 0;   /* 召喚圈永遠喺地圖正中央 */
   const g = createPlayerSquad(cx, cz, false, slot);
   const e = makeEntity('sword', slot, DEVIL_TROOPS, true, true, 2, true);
   e.group = g; e.offx = 0; e.offz = 0; e.x = cx; e.z = cz; e.gx = cx; e.gz = cz;
-  e.mesh.position.set(cx, GROUND, cz);
+  e.mesh.position.set(cx, GROUND + DEVIL_FALL_H, cz);   /* 由天上降落 */
   g.entities.push(e); recomputeCounts(g);
   devilState.done = true; devilState.active = true; devilState.owner = slot;
   devilState.life = DEVIL_LIFE; devilState.eid = e.eid; devilState.holdT = DEVIL_HOLD_NEED;
-  ringFx(cx, cz, 0xb56bff, 4.2, 0.75); ringFx(cx, cz, 0xff5b9e, 2.6, 0.55);
-  sparkBurst(cx, 1.0, cz, 0xc77dff, 34); hitShake = 0.45;
+  devilState.holder = slot; devilState.deathBase = factionDeaths[slot] || 0;
+  devilFall = DEVIL_FALL_T;   /* 1.7 秒降落，期間唔出手 */
+  ringFx(cx, cz, 0xb56bff, DEVIL_ZONE_R * 1.5, 0.9); ringFx(cx, cz, 0xff5b9e, 3.0, 0.6);
+  sparkBurst(cx, 5.2, cz, 0xc77dff, 40);
+  hitShake = 0.5;
   try { Snd.boom(); Snd.eliteReady(); } catch (err) {}
-  const msg = '😈 <b>魔鬼大王降臨</b>！' + (slot === mySlot ? '你可以指揮 60 秒' : escNm(realName(slot)) + ' 指揮 60 秒');
-  say(msg);
+  say('👑 <b>魔皇降臨</b>！' + (slot === mySlot ? '你可以指揮 60 秒' : escNm(realName(slot)) + ' 指揮 60 秒'));
   if (netRole === 'host') broadcastEv({ k: 'fx', f: { kind: 'devilSpawn', x: cx, z: cz, slot: slot } });
   if (slot === mySlot) selectSquad(g.id);
   return true;
@@ -4539,13 +4623,15 @@ function expireDevil(){
   for (let i = 0; i < entities.length; i++) if (entities[i].eid === devilState.eid && entities[i].alive) e = entities[i];
   devilState.active = false; devilState.life = 0; devilState.eid = -1;
   if (e){ ringFx(e.x, e.z, 0xb56bff, 3.6, 0.6); killEntity(e, null); }
-  say('😈 <b>魔鬼大王時限到</b>');
+  say('👑 <b>魔皇時限到</b>');
 }
 function devilTick(dt){
   const d = devilState;
   if (d.active){
+    if (devilFall > 0) return;   /* 降落中：壽命未開始倒數 */
     d.life -= dt;
     if (d.life <= 0){ expireDevil(); return; }
+    return;
   }
   if (d.done) return;
   const occ = {};
@@ -4556,10 +4642,16 @@ function devilTick(dt){
   }
   const keys = Object.keys(occ).map(Number);
   const sole = keys.length === 1 ? keys[0] : -1;
-  const deathsNow = sole >= 0 ? (factionDeaths[sole] || 0) : 0;
-  if (sole < 0 || d.holder !== sole || deathsNow !== d.deathBase){
+  if (sole < 0){
+    /* 冇人／有兩國爭圈：唔再加，圈慢慢消退（唔會一嘢清空） */
+    d.holder = -1;
+    if (d.holdT > 0) d.holdT = Math.max(0, d.holdT - dt * 0.5);
+    return;
+  }
+  const deathsNow = factionDeaths[sole] || 0;
+  if (d.holder !== sole || deathsNow !== d.deathBase){
+    /* 換咗國家或者期間死過兵：成個圈重新由 0 填過 */
     d.holder = sole; d.holdT = 0; d.deathBase = deathsNow;
-    if (sole < 0) return;
   }
   d.holdT += dt;
   if (d.holdT >= DEVIL_HOLD_NEED) spawnDevilKing(sole);
@@ -4601,6 +4693,7 @@ function update(dt, now){
   separateEntities();
   updateGroups(dt);
   updateArrows(dt);
+  updateDevilBolts(dt);
   updateSparks(dt);
   updateFx(dt);
   updateSpellZones(dt);
@@ -4775,6 +4868,14 @@ function updateEntityVisuals(dt, now){
     if ((e.invisT || 0) > 0 || e.invisOn){ shrS *= 0.82; }
     if ((e.slipT || 0) > 0 || e.slipOn){ yaw += t * 14; roll += Math.sin(t * 12) * 0.35; }
     if ((e.stunT || 0) > 0 || e.stunOn){ roll += Math.sin(t * 16) * 0.3; }
+    if (e.devil){
+      if (devilFall > 0){
+        const fk = devilFall / DEVIL_FALL_T;
+        dy += fk * fk * DEVIL_FALL_H;
+        yaw += (1 - fk) * 12;
+      }
+      dy += 0.14 + Math.sin(t * 2.6) * 0.08;
+    }
     e.mesh.position.set(e.x + dx, GROUND + dy + (e.airY || (e.airOn ? 1.7 : 0)), e.z + dz);
     e.mesh.rotation.set(pitch, yaw, roll);
     const BS = (e.mesh.userData.baseScale || US) * shrS;
@@ -4797,11 +4898,15 @@ const pathCol = new THREE.Color();
 const PATH_Y = 0.065, DASH = 0.30, GAP = 0.18;
 
 /* 選中兵團圈 + 拉兵指令線／落點圈 */
-const selRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.92, 1.04, 44),
-  new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
-);
-selRing.rotation.x = -Math.PI / 2; selRing.position.y = 0.075; selRing.visible = false; scene.add(selRing);
+const selRingGeo = new THREE.RingGeometry(0.92, 1.04, 44);
+const selRingMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
+const selRings = [];
+for (let i = 0; i < 8; i++){
+  const r = new THREE.Mesh(selRingGeo, selRingMat);
+  r.rotation.x = -Math.PI / 2; r.position.y = 0.075; r.visible = false; scene.add(r);
+  selRings.push(r);
+}
+const selRing = selRings[0];
 
 const cmdLine = new THREE.Mesh(
   new THREE.BufferGeometry(),
@@ -4941,8 +5046,32 @@ function updateRangeRings(){
   for (let i = 0; i < rangePool.length; i++) rangePool[i].visible = false;
 }
 
+function updateDevilSky(dt){
+  const want = (devilState.active && phase === 'play' && !over) ? 1 : 0;
+  skyDark += (want - skyDark) * Math.min(1, dt * (want ? 1.7 : 1.4));
+  if (skyDark < 0.004) skyDark = 0;
+  if (skyDark > 1) skyDark = 1;
+  const ov = $('demonSky');
+  if (ov) ov.style.opacity = (skyDark * 0.95).toFixed(3);
+  if (skyDark > 0){
+    skyApplied = true;
+    scene.background.copy(SKY_DAY_C).lerp(SKY_DARK_C, skyDark);
+    scene.fog.color.copy(SKY_DAY_C).lerp(SKY_DARK_C, skyDark);
+    scene.fog.near = 170 - 96 * skyDark;
+    scene.fog.far = 320 - 150 * skyDark;
+    hemiLight.intensity = 0.82 - 0.62 * skyDark;
+    sun.intensity = 0.52 - 0.43 * skyDark;
+  } else if (skyApplied){
+    skyApplied = false;
+    scene.background.copy(SKY_DAY_C); scene.fog.color.copy(SKY_DAY_C);
+    scene.fog.near = 170; scene.fog.far = 320;
+    hemiLight.intensity = 0.82; sun.intensity = 0.52;
+  }
+}
 function updateVisuals(dt, now){
   syncDeadView();
+  if (devilFall > 0) devilFall = Math.max(0, devilFall - dt);
+  updateDevilSky(dt);
   updateBuildHomeRing();
   if (netRole !== 'offline') syncEmptyHomeVisuals();
   updateTowerVisuals(dt);
@@ -4985,17 +5114,23 @@ function updateVisuals(dt, now){
     g.labelEl.style.transform = 'translate(-50%,-50%) translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)';
   }
 
-  if (selG && !selG.dead){
+  let selN = 0;
+  for (let gi = 0; gi < groups.length; gi++){
+    const g = groups[gi];
+    if (g.dead || g.kind !== 'player' || g.sel !== mySlot) continue;
+    if (selN >= selRings.length) break;
     let rad = 0.9;
-    for (let i = 0; i < selG.entities.length; i++){
-      const e = selG.entities[i];
-      if (e.alive) rad = Math.max(rad, Math.hypot(e.x - selG.x, e.z - selG.z) + 0.42);
+    for (let i = 0; i < g.entities.length; i++){
+      const e = g.entities[i];
+      if (e.alive) rad = Math.max(rad, Math.hypot(e.x - g.x, e.z - g.z) + 0.42);
     }
-    const pulse = 1 + Math.sin(now / 190) * 0.035;
-    selRing.visible = true;
-    selRing.position.set(selG.x, 0.075, selG.z);
-    selRing.scale.set(rad * pulse, rad * pulse, 1);
-  } else selRing.visible = false;
+    const pulse = 1 + Math.sin(now / 190 + selN * 0.7) * 0.035;
+    const r = selRings[selN++];
+    r.visible = true;
+    r.position.set(g.x, 0.075, g.z);
+    r.scale.set(rad * pulse, rad * pulse, 1);
+  }
+  for (let i = selN; i < selRings.length; i++) selRings[i].visible = false;
 
   if (cmdDrag && cmdDrag.pt){
     const sx = cmdDrag.wx, sz = cmdDrag.wz, ex = cmdDrag.pt.x, ez = cmdDrag.pt.z;
@@ -5198,7 +5333,7 @@ function resize(){
 }
 window.addEventListener('resize', resize);
 
-const SAY_KEEP = /陣亡|出局|離線|滅|佔領|攻陷|DEATH MATCH|魔鬼大王|超級大招|大招就緒|升級|上限|斷線|新版本|冠軍|唔可以指揮|已滿級|只可以起|太近|超出地圖|唔起得|離城堡/i;
+const SAY_KEEP = /陣亡|出局|離線|滅|佔領|攻陷|DEATH MATCH|魔鬼大王|魔皇|召喚圈|超級大招|大招就緒|升級|上限|斷線|新版本|冠軍|唔可以指揮|已滿級|只可以起|太近|超出地圖|唔起得|離城堡/i;
 let lastSayAt = 0;
 function say(msg){
   const plain = String(msg || '').replace(/<[^>]*>/g, '').trim();
@@ -6534,8 +6669,18 @@ function syncWeirdBanner(){
   updateOrderBar();
   if (devilZoneRing){
     const holdFrac = devilState.done ? 0 : Math.min(1, devilState.holdT / DEVIL_HOLD_NEED);
-    devilZoneRing.material.opacity = (devilState.done ? 0.10 : 0.20 + holdFrac * 0.52) * (phase === 'play' ? 1 : 0.4);
-    devilZoneRing.material.color.setHex(devilState.holder >= 0 ? (HEX[devilState.holder] || 0xb56bff) : 0xb56bff);
+    const zc = devilState.holder >= 0 ? (HEX[devilState.holder] || 0xb56bff) : 0xb56bff;
+    devilZoneRing.material.opacity = (devilState.done ? 0.10 : 0.22 + holdFrac * 0.5) * (phase === 'play' ? 1 : 0.4);
+    devilZoneRing.material.color.setHex(zc);
+    if (devilFill){
+      devilFill.material.color.setHex(zc);
+      devilFill.visible = phase === 'play' && holdFrac > 0.005;
+      if (holdFrac > 0.005){
+        const rr = Math.max(0.02, (DEVIL_ZONE_R - 0.14) * holdFrac);
+        devilFill.scale.set(rr, rr, 1);
+        devilFill.material.opacity = (0.34 + 0.16 * Math.sin(performance.now() / 240)) * (0.5 + 0.5 * holdFrac);
+      }
+    }
   }
   const show = phase === 'play' && weirdState.bannerKind && WEIRD_DEF[weirdState.bannerKind] && weirdState.bannerUntil > elapsed;
   wb.classList.toggle('show', !!show);
@@ -6832,6 +6977,9 @@ function init(){
   curTarget = null; lastPill = ''; demoNext = 1.0; demoOrderNext = 3.0;
   selectedGid = null; cmdDrag = null; drag = null; pinch = null; hitShake = 0;
   factionDeaths = []; devilState = { done: false, active: false, owner: -1, holder: -1, holdT: 0, life: 0, deathBase: 0, eid: -1 };
+  devilFall = 0; skyDark = 0;
+  for (let i = 0; i < devilBolts.length; i++) scene.remove(devilBolts[i].m);
+  devilBolts.length = 0;
   orderFocus = null; $('orderBar').className = ''; $('orderBar')._txt = '';
   $('selbox').style.display = 'none';
   updateSqChip();
@@ -6988,8 +7136,13 @@ cv.addEventListener('pointerdown', function(e){
     const squad = (phase === 'play' && e.button !== 2) ? pickPlayerSquad(l.x, l.y) : null;
     const curSel = selectedSquad();
     if (multiSel){
-      /* 全選多隊：唔好因為撳到路過細隊而取消多選；跟住撳／拖先係指揮全部 */
-      cmdDrag = { gid: -1, multi: true, sx: e.clientX, sy: e.clientY, pt: null, moved: false };
+      if (squad && squad.sel === mySlot){
+        /* 已選兵團：拖 → 指揮全部；淨係撳一下 → 改為只揀呢一隊（可以離開全選） */
+        cmdDrag = { gid: squad.id, multi: true, onSel: true, sx: e.clientX, sy: e.clientY, pt: null, moved: false };
+      } else {
+        /* 任何其他位置（包括未選中嘅細隊）：照舊指揮全部已選兵團，唔會被細隊搶走選擇 */
+        cmdDrag = { gid: -1, multi: true, sx: e.clientX, sy: e.clientY, pt: null, moved: false };
+      }
       drag = null;
     } else if (squad && (!curSel || squad.id === curSel.id)){
       selectSquad(squad.id);
@@ -7067,7 +7220,10 @@ function endPtr(e){
         if (cd.keepSelOnTap) selectSquad(cd.gid);
       }
       updatePill(); updateOrderBar();
-    } else if (cd.multi || cd.keepSelOnTap){
+    } else if (cd.multi){
+      if (cd.onSel) selectSquad(cd.gid);
+      else handleMapTap(p.x, p.y);
+    } else if (cd.keepSelOnTap){
       handleMapTap(p.x, p.y);
     }
     return;
@@ -7747,7 +7903,11 @@ function netCmd(c){
     return false;
   }
   /* Supabase 無伺服器轉發：guest 必須自己帶 from/mySlot，否則房主會當成自己嘅指令 */
-  if (netRole === 'guest'){ Net.send({ t: 'cmd', c: c, from: mySlot, cid: Net.cid() }); return true; }
+  if (netRole === 'guest'){
+    if (c && c.c === 'all') selectAllGroups(mySlot);   /* 自己嘅選擇即時本地生效 */
+    Net.send({ t: 'cmd', c: c, from: mySlot, cid: Net.cid() });
+    return true;
+  }
   return runCmd(c, mySlot);
 }
 
@@ -7882,6 +8042,12 @@ function applySnapshot(s){
   const gmap = {};
   window.__snapStage = 'gmap';
   for (let i = 0; i < groups.length; i++) gmap[groups[i].id] = groups[i];
+  /* 揀兵係本地狀態：快照唔可以蓋走自己嘅選擇（之前 guest 每次收快照都被清空 → 揀唔中又拉唔到） */
+  const prevOwnSel = {};
+  for (let i = 0; i < groups.length; i++){
+    const pg = groups[i];
+    if (!pg.dead && pg.kind === 'player' && pg.owner === mySlot && pg.sel === mySlot) prevOwnSel[pg.id] = true;
+  }
   const keepG = {};
   for (let i = 0; i < s.g.length; i++){
     const a = s.g[i]; keepG[a[0]] = true;
@@ -7890,7 +8056,7 @@ function applySnapshot(s){
       g = { id: a[0], owner: a[1], kind: a[2], form: a[3] || 'line', counts: {}, entities: [], state: 'march',
             calm: 0, arrived: !!a[13], x: a[4], z: a[5], gx: a[4], gz: a[5], tx: a[4], tz: a[5], target: a[7] ? { type: a[7], id: a[8] } : null,
             order: { type: a[6] || 'move', x: a[9], z: a[10] }, orderPoint: { x: a[9], z: a[10] },
-            labelEl: null, single: null, dead: false, ambush: 0, sel: a[11], selected: a[11] === mySlot, homeRally: !!a[12] };
+            labelEl: null, single: null, dead: false, ambush: 0, sel: -1, selected: false, homeRally: !!a[12] };
       makeGroupLabel(g);
       groups.push(g);
     }
@@ -7900,7 +8066,10 @@ function applySnapshot(s){
     g.order = { type: a[6] || 'move', x: a[9], z: a[10] };
     g.target = a[7] ? { type: a[7], id: a[8] } : null;
     g.orderPoint = { x: a[9], z: a[10] };
-    g.sel = a[11]; g.selected = a[11] === mySlot; g.homeRally = !!a[12]; g.arrived = !!a[13];
+    if (g.kind === 'player' && g.owner === mySlot) g.sel = prevOwnSel[g.id] ? mySlot : -1;
+    else g.sel = -1;
+    g.selected = g.sel === mySlot;
+    g.homeRally = !!a[12]; g.arrived = !!a[13];
   }
   const selCount = groups.filter(function(g){ return !g.dead && g.sel === mySlot && g.kind === 'player'; }).length;
   multiSel = selCount > 1;
@@ -8889,6 +9058,11 @@ devilZoneRing = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ color: 0xb56bff, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false })
 );
 devilZoneRing.rotation.x = -Math.PI / 2; devilZoneRing.position.y = 0.045; scene.add(devilZoneRing);
+devilFill = new THREE.Mesh(
+  new THREE.CircleGeometry(1, 48),
+  new THREE.MeshBasicMaterial({ color: 0xb56bff, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+);
+devilFill.rotation.x = -Math.PI / 2; devilFill.position.y = 0.041; devilFill.visible = false; scene.add(devilFill);
 
 window.__G = function(){ return {
   roomCode: roomCode, lobbyT: lobbyT,
@@ -8921,6 +9095,9 @@ window.__TIERS = function(slot){
 window.__TROOPS = myTypeTroops;
 window.__GOLD = function(slot, n){ golds[slot] = n; };
 window.__DEVIL = function(){ return Object.assign({}, devilState); };
+window.__DEVILBOLTS = function(){ return devilBolts.length; };
+window.__DEVILFALL = function(){ return devilFall; };
+window.__SKYDARK = function(){ return { dark: +skyDark.toFixed(3), bg: scene.background.getHexString(), ov: ($('demonSky') || {}).style ? $('demonSky').style.opacity : '', fill: devilFill ? (devilFill.visible ? +devilFill.scale.x.toFixed(2) : 0) : -1 }; };
 window.__DEVILDEATHS = function(slot){ return factionDeaths[slot === undefined ? mySlot : slot] || 0; };
 window.__DEVILSET = function(o){ Object.assign(devilState, o || {}); };
 window.__DEVILSPAWN = function(slot){ return spawnDevilKing(slot === undefined ? mySlot : slot); };
