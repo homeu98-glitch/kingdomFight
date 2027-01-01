@@ -22,11 +22,11 @@ function waitPort(url){ return new Promise((res)=>{ (function ping(){ http.get(u
       cards: [...document.querySelectorAll('#spellHand .scard')].map(x=>({dis:x.classList.contains('dis'), f:getComputedStyle(x).filter})),
       towerOff: document.getElementById('skTower').classList.contains('off'),
       towerF: getComputedStyle(document.getElementById('skTower')).filter,
-      splitDis: document.getElementById('bSplit').classList.contains('dis')
+      splitGone: !document.getElementById('bSplit')
     }));
     assert(st0.cards.length===4 && st0.cards.every(c=>c.dis && c.f.indexOf('grayscale(1)')>=0), 'gold=0 -> all 4 hand cards fully grayscale');
     assert(st0.towerOff && st0.towerF.indexOf('grayscale(1)')>=0, 'gold=0 -> tower button off & grayscale');
-    assert(st0.splitDis, 'no squad selected -> split button greyed');
+    assert(st0.splitGone, 'split button removed from UI');
     await p.click('#skUpg'); await p.waitForTimeout(250);
     const upg0 = await p.evaluate(()=>[...document.querySelectorAll('#upgCards .card[data-t]')].map(x=>({dis:x.classList.contains('dis'), f:getComputedStyle(x).filter})));
     assert(upg0.every(u=>u.dis && u.f.indexOf('grayscale(1)')>=0), 'gold=0 -> all upgrade cards greyed');

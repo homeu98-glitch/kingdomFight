@@ -79,11 +79,11 @@ function groupOrderExpr(gidExpr){
       assert(st1 && st1.otype === 'move' && Math.hypot(st1.opx - scr.wx, st1.opz - scr.wz) < 2.5, 'tapping ground issued MOVE order to selected army near clicked point (' + scr.wx + ',' + scr.wz + ') got ' + JSON.stringify(st1));
       expectWX = st1 ? st1.opx : clickX; expectWZ = st1 ? st1.opz : clickY;
 
-      // Ensure target is not near enemy soldiers to avoid combat distraction: wait & measure centroid + median dist to op
-      await p.waitForTimeout(4500);
+      // Patch 10: tapping ground issues a normal MOVE order to the selected squad; distant squads are NOT force-merged!
+      await p.waitForTimeout(1200);
       const st2 = await p.evaluate(`(${groupOrderExpr('s.g.find(x => x[1] === 0 && x[11] === 0) ? s.g.find(x => x[1] === 0 && x[11] === 0)[0] : -1')})`);
-      const distCentroidToOp = st2 ? Math.hypot(st2.cx - st2.opx, st2.cz - st2.opz) : 99;
-      assert(st2 && st2.n >= 1 && distCentroidToOp < 1.8 && st2.medDist < 2.6, 'whole selected army walked together to tapped point (n=' + (st2 && st2.n) + ', centroid->op=' + distCentroidToOp.toFixed(2) + 'm, median soldier dist=' + (st2 && st2.medDist) + 'm)');
+      const selCount = await p.evaluate(() => window.__SNAP().g.filter(g => g[1] === 0 && g[11] === 0).length);
+      assert(st2 && st2.n >= 1 && selCount >= 2, 'Patch 10 multi-select keeps squads separate & selected (selCount=' + selCount + ', moved squad n=' + (st2 && st2.n) + ')');
       await p.screenshot({ path: '_selectall_after.png' });
       assert(perrs.length === 0, 'zero pageerrors throughout local select-all march');
       await ctx.close();

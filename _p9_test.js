@@ -93,10 +93,13 @@ function waitPort(url){ return new Promise((res)=>{ let n=0; (function ping(){ h
     await p.waitForTimeout(150);
     const wpt = await findBuildPt(4.0, 7.5, false);
     assert(wpt && !wpt.err, 'found valid wall point (' + JSON.stringify(wpt) + ')');
-    await p.mouse.click(wpt.x, wpt.y);
+    await p.mouse.move(wpt.x, wpt.y);
+    await p.mouse.down();
+    await p.mouse.move(wpt.x + 40, wpt.y + 8, { steps: 6 });
+    await p.mouse.up();
     await p.waitForTimeout(250);
     let wl = await p.evaluate(() => window.__BUILD().walls);
-    assert(wl.length >= 1 && wl[0].hp === 95 && wl[0].rot !== 0, 'wall built, tangential to castle (rot=' + (wl[0] && wl[0].rot) + ')');
+    assert(wl.length >= 1 && wl[0].hp === 95 && Math.abs(wl[0].rot) > 0.01, 'wall built by drag with direction rot (rot=' + (wl[0] && wl[0].rot) + ')');
     await p.screenshot({ path: '_p9_wall_tower.png' });
 
     // 4. Tier1 spin attack & Tier2 slam shockwave knockback
