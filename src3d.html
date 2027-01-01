@@ -180,6 +180,12 @@
     padding:2px 8px;font-size:10px;font-weight:900;letter-spacing:.4px;
   }
   #netTag.show{display:block}
+  #netLeaveBtn{
+    position:absolute;right:9px;top:33px;z-index:3;display:none;
+    background:rgba(60,20,26,.92);border:2px solid #ff7b8a;color:#ffd9de;border-radius:999px;
+    padding:4px 10px;min-height:30px;font-size:11px;font-weight:900;letter-spacing:.4px;
+  }
+  #netLeaveBtn.show{display:block}
   .netrow{display:flex;gap:6px;align-items:center;margin-top:12px;font-size:11.5px;font-weight:800;color:#d5e0f5;white-space:nowrap}
   .netrow.srow{margin-top:7px}
   .netrow.srow span{font-size:10.5px;color:#8fa3c8}
@@ -370,6 +376,7 @@
     <div id="eliteWrap"><div id="eliteBar"><i></i></div><div id="eliteTxt">精英充能 0/12</div></div>
     <div id="sqChip">兵團 0 兵 · 撳目的地指揮</div>
     <div id="netTag"></div>
+    <button id="netLeaveBtn" title="斷開多人連線，轉回單機">🔌 斷線</button>
     <div id="ticker"></div>
     <div id="pill">★全選 → 撳／拖去目的地指揮 · 單指移圖 · 雙指縮放</div>
     <div id="alert"></div>
@@ -928,15 +935,22 @@ const arenaMesh = new THREE.Mesh(new THREE.PlaneGeometry(ARENA, ARENA), new THRE
 arenaMesh.rotation.x = -Math.PI / 2; arenaMesh.position.y = 0; scene.add(arenaMesh);
 let decorMesh = new THREE.Mesh(makeDecorGeo(), unitMat);
 scene.add(decorMesh);
+let arenaCacheKey = '';
+const arenaTexCache = {}, decorGeoCache = {};
 function rebuildArena(){
+  const key = N + '_' + R;
   ARENA = 2 * R + 24;
+  /* 入房／ guests 收到的房間更新會多次 init：2048Canvas + 裝飾幾何只生成一次，唔好每次卡住 */
+  if (key === arenaCacheKey) return;
+  arenaCacheKey = key;
   arenaMesh.geometry.dispose();
   arenaMesh.geometry = new THREE.PlaneGeometry(ARENA, ARENA);
-  if (arenaMesh.material.map) arenaMesh.material.map.dispose();
-  arenaMesh.material.map = makeArenaTexture();
+  if (!arenaTexCache[key]) arenaTexCache[key] = makeArenaTexture();
+  arenaMesh.material.map = arenaTexCache[key];
   arenaMesh.material.needsUpdate = true;
   scene.remove(decorMesh); decorMesh.geometry.dispose();
-  decorMesh = new THREE.Mesh(makeDecorGeo(), unitMat);
+  if (!decorGeoCache[key]) decorGeoCache[key] = makeDecorGeo();
+  decorMesh = new THREE.Mesh(decorGeoCache[key], unitMat);
   scene.add(decorMesh);
 }
 
@@ -1270,7 +1284,8 @@ function makeEntity(typeKey, faction, troops, elite, giant){
   const T0 = T[typeKey];
   const geo = unitGeo(typeKey, hex);
   const mesh = new THREE.Group();
-  mesh.add(new THREE.Mesh(outlineGeo(typeKey), outlineMat));
+  const ol = new THREE.Mesh(outlineGeo(typeKey), outlineMat);
+  mesh.add(ol); mesh.userData.outline = ol;
   mesh.add(new THREE.Mesh(geo, unitMat));
   if (elite){
     const cr = new THREE.Mesh(crownMeshGeo, flatVC);
@@ -1611,19 +1626,33 @@ function playFx(f){
   const sp = SPELLS[f.k];
   if (!sp) return;
   if (f.k === 'fire'){
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a4a }));
-    m.position.set(f.cx, 1.2, f.cz);
+    /* 就地爆開火圈：撳邊就燒邊，唔再由自己城堡飛過去 */
+    ringFx(f.x, f.z, 0xff5228, sp.radius * 2.2, 0.45);
+    ringFx(f.x, f.z, 0xffc857, sp.radius * 1.4, 0.32);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.92 }));
+    m.position.set(f.x, 0.55, f.z);
     scene.add(m);
-    spellFx.push({ t: 0, dur: 0.55, kind: 'fire', mesh: m, sx: f.cx, sz: f.cz, tx: f.x, tz: f.z });
-    Snd.fire();
+    spellFx.push({ t: 0, dur: 0.45, kind: 'fireBurst', mesh: m });
+    sparkBurst(f.x, 0.6, f.z, 0xff8f4a, 18);
+    sparkBurst(f.x, 0.4, f.z, 0xffe066, 10);
+    hitShake = Math.min(0.3, hitShake + 0.15);
+    Snd.boom(); Snd.fire();
   } else if (f.k === 'ice'){
-    ringFx(f.x, f.z, 0x9fdcff, 3.1, 0.5);
+    ringFx(f.x, f.z, 0x9fdcff, sp.radius * 2.0, 0.5);
+    ringFx(f.x, f.z, 0xffffff, sp.radius * 1.2, 0.35);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.1, 8),
+      new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.72 }));
+    m.position.set(f.x, 0.55, f.z);
+    scene.add(m);
+    spellFx.push({ t: 0, dur: 0.5, kind: 'iceBurst', mesh: m });
     for (let i = 0; i < 12; i++) spark(f.x + (Math.random() - 0.5), 0.5 + Math.random() * 0.8, f.z + (Math.random() - 0.5), 0x9fdcff);
     Snd.ice();
   } else {
-    for (let n = 0; n < 3; n++){
+    ringFx(f.x, f.z, 0xfff2a8, sp.radius * 1.6, 0.35);
+    for (let n = 0; n < 4; n++){
       const pts = [];
-      const bx = f.x + (Math.random() - 0.5) * 0.8, bz = f.z + (Math.random() - 0.5) * 0.8;
+      const bx = f.x + (Math.random() - 0.5) * 0.5, bz = f.z + (Math.random() - 0.5) * 0.5;
       for (let s = 0; s <= 5; s++){
         pts.push(new THREE.Vector3(
           bx + (s === 5 ? 0 : (Math.random() - 0.5) * 0.7),
@@ -1645,18 +1674,12 @@ function updateSpellFx(dt){
     const f = spellFx[i];
     f.t += dt;
     const k = f.t / f.dur;
-    if (f.kind === 'fire'){
-      if (k >= 1){
-        scene.remove(f.mesh);
-        ringFx(f.tx, f.tz, 0xff9a4a, 2.6, 0.4);
-        sparkBurst(f.tx, 0.8, f.tz, 0xff8f4a, 18);
-        sparkBurst(f.tx, 0.5, f.tz, 0xffe066, 10);
-        hitShake = Math.min(0.3, hitShake + 0.15);
-        Snd.boom();
-        spellFx.splice(i, 1);
-      } else {
-        f.mesh.position.set(f.sx + (f.tx - f.sx) * k, 1.2 + Math.sin(k * Math.PI) * 2.6, f.sz + (f.tz - f.sz) * k);
-        f.mesh.scale.setScalar(1 + k * 0.8);
+    if (f.kind === 'fireBurst' || f.kind === 'iceBurst'){
+      if (k >= 1){ scene.remove(f.mesh); spellFx.splice(i, 1); }
+      else {
+        f.mesh.scale.setScalar(1 + k * (f.kind === 'fireBurst' ? 2.2 : 1.4));
+        f.mesh.position.y = (f.kind === 'fireBurst' ? 0.55 : 0.55) + k * 0.5;
+        f.mesh.material.opacity = 0.9 * (1 - k);
       }
     } else {
       if (k >= 1){ scene.remove(f.mesh); spellFx.splice(i, 1); }
@@ -2639,7 +2662,19 @@ function update(dt, now){
 }
 
 /* ================= 視覺 ================= */
+let showOutlines = true;
 function updateEntityVisuals(dt, now){
+  /* 手機大軍時收起黑邊（慳一半 draw call），兵少返就開返 */
+  if (IS_MOBILE){
+    const want = entities.length < 160;
+    if (want !== showOutlines){
+      showOutlines = want;
+      for (let k = 0; k < entities.length; k++){
+        const ol = entities[k].mesh.userData.outline;
+        if (ol) ol.visible = want;
+      }
+    }
+  }
   for (let i = entities.length - 1; i >= 0; i--){
     const e = entities[i];
     if (!e.alive){
@@ -3291,6 +3326,7 @@ function clearWorld(){
 
 let chosenPlayers = 10;
 function init(){
+  const __t0 = performance.now();
   clearWorld();
   if (netRole === 'offline'){ mySlot = 0; humanSlots = { 0: true }; }
   buildLayout(chosenPlayers);
@@ -3337,6 +3373,7 @@ function init(){
   stage.classList.remove('danger');
   lastPill = '';
   syncHud(); updateCards(); updatePill();
+  window.__lastInitMs = +(performance.now() - __t0).toFixed(1);
 }
 
 function startCountdown(){
@@ -3716,7 +3753,9 @@ function myFormOf(slot){ return formBySlot[slot] || 'rush'; }
 function setStat(txt){ const el = $('netStat'); if (el) el.textContent = txt; }
 function updateNetTag(){
   const el = $('netTag');
-  if (netRole === 'offline'){ el.classList.remove('show'); return; }
+  const lv = $('netLeaveBtn');
+  if (netRole === 'offline'){ el.classList.remove('show'); if (lv) lv.classList.remove('show'); return; }
+  if (lv) lv.classList.add('show');
   const n = Object.keys(humanSlots).length;
   el.textContent = '房 ' + roomCode + ' · ' + n + '/' + N + ' 人 · ' + (netRole === 'host' ? '房主' : '玩家' + mySlot);
   el.classList.add('show');
@@ -3832,7 +3871,8 @@ function runCmd(c, from){
   return false;
 }
 function netCmd(c){
-  if (netRole === 'guest'){ Net.send({ t: 'cmd', c: c }); return true; }
+  /* Supabase 無伺服器轉發：guest 必須自己帶 from/mySlot，否則房主會當成自己嘅指令 */
+  if (netRole === 'guest'){ Net.send({ t: 'cmd', c: c, from: mySlot, cid: Net.cid() }); return true; }
   return runCmd(c, mySlot);
 }
 
@@ -3971,6 +4011,7 @@ const Net = (function(){
   let myTs = 0;                       // 加入時間（房主選舉用，最早＝房主）
   let roomBeat = 0;
   let lastTrackSig = '';
+  let slotOwners = {};              /* slot -> cid（presence 擁有權，用嚟驗證 guest 指令） */
   const SBCFG = { url: '', key: '' };
   const SB_DEF_URL = 'https://ojekjtougpusayvbemmm.supabase.co';
   const SB_DEF_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qZWtqdG91Z3B1c2F5dmJlbW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MzQ2NTAsImV4cCI6MjExNDMxMDY1MH0.kvQuZueNkTXeAXp9NMiUqPC-5dwC6XP9wHDmSC9YnIc';
@@ -4042,7 +4083,10 @@ const Net = (function(){
         if (m.p === 'ready') renderLobby(m.cd || 0);
       }
     } else if (m.t === 'cmd' && netRole === 'host'){
-      runCmd(m.c, m.from);
+      const from = typeof m.from === 'number' ? m.from : (typeof m.c.slot === 'number' ? m.c.slot : mySlot);
+      /* 防冒充：Supabase 廣播必須由該 slot 嘅 presence 擁有人發出 */
+      if (m.cid && slotOwners[from] && slotOwners[from] !== m.cid) return;
+      runCmd(m.c, from);
     } else if (m.t === 'state' && netRole === 'guest'){
       /* 對齊國數：host 廣播帶 n（快照城市數含中立會撞數，用 n 先準） */
       if (m.n && m.n !== chosenPlayers){
@@ -4077,13 +4121,15 @@ const Net = (function(){
       if (s < 0 || s >= 12) return;
       if (owner[s] === undefined || p.ts < ownerTs[s]){ owner[s] = p.cid; ownerTs[s] = p.ts; }
     });
-    let slot = mySlot;
-    if (slot < 0 || (owner[slot] !== undefined && owner[slot] !== myCid)){
-      slot = 0;
-      while (slot < 12 && owner[slot] !== undefined) slot++;
-    }
+    slotOwners = owner;
     const prevRole = netRole;
     netRole = (hostP.cid === myCid) ? 'host' : 'guest';
+    /* 房主永遠固定 0 號， guests 由 1 起排：避免兩個同時入房時 slot 互換／撞車 */
+    let slot = (netRole === 'host') ? 0 : mySlot;
+    if (netRole !== 'host' && (slot <= 0 || (owner[slot] !== undefined && owner[slot] !== myCid))){
+      slot = 1;
+      while (slot < 12 && owner[slot] !== undefined) slot++;
+    }
     mySlot = slot;
     setCamYaw();
     humanSlots = {};
@@ -4263,13 +4309,18 @@ const Net = (function(){
     }
   }
   function netLeave(){
+    const wasOn = netRole !== 'offline';
+    stopAuto();
     if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
     if (ws){ try { ws.close(); } catch (e) {} ws = null; }
     netRole = 'offline'; mySlot = -1; humanSlots = {}; lobbyT = 0;
+    slotOwners = {}; lastTrackSig = '';
     roomCode = '';
     updateNetTag(); updateLobby();
+    if (wasOn){ init(); $('start').classList.remove('hide'); }
   }
-  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY,
+  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, leave: netLeave, cid: function(){ return myCid; },
+    SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY,
     __dbg: function(){ return { mode: mode, room: roomCode, chan: chan ? chan.state : null, presence: chan ? chan.presenceState() : null }; },
     tick: function(now){
     lobbyTick(now); autoTick(now);
@@ -4333,6 +4384,11 @@ $('share').addEventListener('click', function(){
   const link = base + '?room=' + code + (sc ? '&sharecode=' + encodeURIComponent(sc) : '');
   copyText(link, '🔗 已複製連結，傳俾朋友即刻入房：房 ' + code);
 });
+$('netLeaveBtn').addEventListener('click', function(){
+  Snd.ensure(); Snd.click();
+  Net.leave();
+  setStat('已斷線，轉回單機（可再撳連線）');
+});
 $('autoBtn').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
   Net.startAuto();
@@ -4368,9 +4424,11 @@ window.__G = function(){ return {
   elite: eliteOf(mySlot), sk: skOf(mySlot)
 }; };
 window.__CMD = function(c){ return runCmd(Object.assign({ slot: mySlot }, c)); };
+window.__NETCMD = netCmd;
 window.__TROOPS = myTypeTroops;
 window.__GIANTS = function(){ return entities.filter(function(e){ return e.giant && e.alive; }).map(function(e){ return { k: e.type, troops: e.troops, hp: Math.round(e.hp) }; }); };
 window.__FX = function(){ return spellFx; };
+window.__FACTIONS = function(){ const by = {}; for (let i = 0; i < entities.length; i++){ const e = entities[i]; if (e.alive) by[e.faction] = (by[e.faction] || 0) + 1; } return by; };
 
 applyCamera();
 init();
