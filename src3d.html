@@ -3800,7 +3800,8 @@ $('share').addEventListener('click', function(){
     Net.connect(code);
   }
   const base = location.origin && location.origin !== 'null' ? location.origin + location.pathname : location.href.split('?')[0];
-  const link = base + '?room=' + code;
+  const sc = QP.get('sharecode') || '';
+  const link = base + '?room=' + code + (sc ? '&sharecode=' + encodeURIComponent(sc) : '');
   copyText(link, '🔗 已複製連結，傳俾朋友即刻入房：房 ' + code);
 });
 $('autoBtn').addEventListener('click', function(){
