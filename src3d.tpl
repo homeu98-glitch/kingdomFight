@@ -444,6 +444,11 @@
   .stat b{font-variant-numeric:tabular-nums}
   .res button{color:#fff;background:linear-gradient(180deg,#5a90ff,#2b5fd6);box-shadow:0 5px 0 #16337e, inset 0 2px 0 rgba(255,255,255,.35)}
   .res button:active{box-shadow:0 1px 0 #16337e}
+  .res #againMatch{margin-top:10px;padding:12px 0;font-size:15px;letter-spacing:1.5px;background:linear-gradient(180deg,#ff8b6b,#d93f2b);box-shadow:0 5px 0 #7a1d12, inset 0 2px 0 rgba(255,255,255,.3)}
+  .res #againMatch:active{box-shadow:0 1px 0 #7a1d12}
+  #lobbySub{margin-top:4px;font-size:10.5px;font-weight:700;color:#9fb4de}
+  #lobbyCd.bump{animation:lobbyBump .45s ease-out}
+  @keyframes lobbyBump{0%{transform:scale(1.28);color:#7dffb0}100%{transform:scale(1);color:#ffe27a}}
 </style>
 </head>
 <body>
@@ -572,7 +577,7 @@
       <div class="ttl2">王國大亂鬥</div>
       <div class="sub">3 分鐘 · 手動控兵 · 分兵陣型 · 多人同房</div>
       <div class="netrow"><span>你嘅名</span><input id="nameIn" maxlength="8" placeholder="玩家" autocomplete="off"></div>
-      <div id="lobby" class="hide"><div id="lobbyCd"></div><div id="lobbyNames"></div></div>
+      <div id="lobby" class="hide"><div id="lobbyCd"></div><div id="lobbySub">新玩家加入會重新倒數 10 秒</div><div id="lobbyNames"></div></div>
       <div class="btnrow">
         <button id="share">🔗 分享連結</button>
         <button id="autoBtn">🎲 自動配對</button>
@@ -602,7 +607,8 @@
       <div class="why" id="ovWhy"></div>
       <div class="rank" id="ovRank"></div>
       <div id="ovStats"></div>
-      <button id="again">再嚟一局</button>
+      <button id="again">再嚟一局（原班人馬）</button>
+      <button id="againMatch">🔌 斷線 · 自動配對新對手</button>
     </div>
   </div>
 </div>
@@ -1398,7 +1404,8 @@ function escNm(s){ return String(s == null ? '' : s).replace(/[<>&"']/g, ''); }
 let myName = localStorage.getItem('kfd_name') || '';
 let myNameTs = Date.now();
 const netNames = {}, netNameCid = {};
-let lobbyT = 0, lobbyLast = 0;
+const LOBBY_CD = 10;
+let lobbyT = 0, lobbyLast = 0, lastLobbyCdShown = 0;
 const knownCids = {};
 function pickN(h){ return h <= 3 ? 6 : 10; }
 function saveName(){
@@ -1423,7 +1430,12 @@ function renderLobby(cd){
   if (!roomCode || phase !== 'ready'){ box.classList.add('hide'); return; }
   box.classList.remove('hide');
   const humans = Object.keys(humanSlots).length;
-  $('lobbyCd').textContent = cd > 0 ? ('⏱ ' + Math.ceil(cd) + ' 秒後自動開戰 · ' + humans + ' 人已加入') : ('✅ ' + humans + ' 人已加入 · 開戰！');
+  const cdEl = $('lobbyCd');
+  if (cdEl && cd > lastLobbyCdShown){
+    cdEl.classList.remove('bump'); void cdEl.offsetWidth; cdEl.classList.add('bump');
+  }
+  lastLobbyCdShown = cd;
+  cdEl.textContent = cd > 0 ? ('⏱ ' + Math.ceil(cd) + ' 秒後自動開戰 · ' + humans + ' 人已加入') : ('✅ ' + humans + ' 人已加入 · 開戰！');
   const el = $('lobbyNames');
   el.innerHTML = lobbyNamesArr().map(function(x){
     return '<span class="chip" style="border-color:' + (CSS[x.slot] || '#0c111c') + '">' + String(x.name || NAMES[x.slot]).replace(/[<>&]/g, '') + '</span>';
@@ -1437,8 +1449,15 @@ function updateLobby(){
 function startLobbyIfNeeded(){
   if (netRole !== 'host' || phase !== 'ready' || !roomCode) return;
   if (lobbyT > 0) return;
-  lobbyT = 20; lobbyLast = 0;
+  lobbyT = LOBBY_CD; lobbyLast = 0;
   updateLobby();
+}
+function resetLobbyCountdown(){
+  /* 有新玩家加入大廳：重設 10 秒倒數並即刻廣播 */
+  if (netRole !== 'host' || phase !== 'ready' || !roomCode) return;
+  lobbyT = LOBBY_CD; lobbyLast = performance.now();
+  renderLobby(lobbyT);
+  Net.lobbyNow();
 }
 function dispCSS(i){ return CSS[i] || '#ffffff'; }
 const ELITE_MAX = 12;
@@ -5040,9 +5059,10 @@ const Net = (function(){
       if (m.state) applySnapshot(m.state);
       if (m.phase && m.phase !== 'ready' && netRole === 'guest') applySnapshot(m.state || buildSnapshot());
       if (mode === 'ws') send({ t: 'hello', slot: mySlot, cid: myCid, name: myName, nts: myNameTs });
-      if (netRole === 'host'){ netNames[mySlot] = myName; knownCids[myCid] = 1; startLobbyIfNeeded(); }
+      if (netRole === 'host'){ netNames[mySlot] = myName; knownCids[myCid] = 1; startLobbyIfNeeded(); Net.lobbyNow(); }
       updateLobby();
     } else if (m.t === 'peers'){
+      const prevHumanN = Object.keys(humanSlots).length;
       humanSlots = {};
       (m.slots || [0]).forEach(function(s){ humanSlots[s] = true; });
       for (const s in humanSlots) if (cities[+s]) cities[+s].rate = PLAYER_RATE;
@@ -5050,6 +5070,7 @@ const Net = (function(){
       if (netRole === 'host'){
         netNames[mySlot] = myName;
         startLobbyIfNeeded(); updateLobby();
+        if (Object.keys(humanSlots).length > prevHumanN && lobbyT > 0) resetLobbyCountdown();
       }
       if (netRole === 'host') setStat('房 ' + roomCode + ' · 房主 · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
       else setStat('房 ' + roomCode + ' · 玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
@@ -5085,7 +5106,7 @@ const Net = (function(){
           }
         }
         updateNetTag();
-        if (m.p === 'ready') renderLobby(m.cd || 0);
+        if (m.p === 'ready'){ if (typeof m.cd === 'number') lobbyT = m.cd; renderLobby(lobbyT); }
       }
     } else if (m.t === 'cmd' && netRole === 'host'){
       /* 以 sender cid 對返權威 slot（唔信 guest 自報 from，防錯位／冒充） */
@@ -5264,12 +5285,15 @@ const Net = (function(){
     setStat('房 ' + roomCode + '（Supabase）· ' + (netRole === 'host' ? '你係房主' : '你係玩家 ' + mySlot) +
       ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人' + (netRole === 'host' ? '' : '（等房主開戰）'));
     if (netRole === 'host'){
-      if (phase !== 'ready'){
-        peers.forEach(function(p){
-          if (p.cid && p.cid !== myCid && !knownCids[p.cid]) send({ t: 'deny', to: p.cid, msg: '遊戲已開始，入唔到房' });
-        });
-      } else {
-        startLobbyIfNeeded();
+      let newPeerJoined = false;
+      peers.forEach(function(p){
+        if (p.cid && p.cid !== myCid && !knownCids[p.cid]){
+          if (phase !== 'ready') send({ t: 'deny', to: p.cid, msg: '遊戲已開始，入唔到房' });
+          else newPeerJoined = true;
+        }
+      });
+      if (phase === 'ready'){
+        if (newPeerJoined) resetLobbyCountdown(); else startLobbyIfNeeded();
       }
       peers.forEach(function(p){ if (p.cid) knownCids[p.cid] = 1; });
       supaAnnounce(prevRole !== 'host' || peers.length > 1);
@@ -5452,7 +5476,12 @@ const Net = (function(){
     }
     applyCidNames();
   }
-  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, leave: netLeave, syncName: syncNameNow, cid: function(){ return myCid; }, noteSnapNames: noteSnapNames,
+  function lobbyNow(){
+    if (netRole !== 'host' || phase !== 'ready' || !roomCode) return;
+    send({ t: 'lobby', cd: Math.ceil(lobbyT), names: lobbyNamesArr(), n: chosenPlayers, asg: assignPairs });
+    supaAnnounce(true);
+  }
+  return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, leave: netLeave, syncName: syncNameNow, lobbyNow: lobbyNow, cid: function(){ return myCid; }, noteSnapNames: noteSnapNames,
     SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY,
     __q: function(){ return { p2p: rtcCount(), rtt: __NS.rtt }; },
     __dbg: function(){
@@ -5543,10 +5572,34 @@ $('share').addEventListener('click', function(){
   const link = base + '?room=' + code + (sc ? '&sharecode=' + encodeURIComponent(sc) : '');
   copyText(link, '🔗 已複製連結，傳俾朋友即刻入房：房 ' + code);
 });
+function stripRoomFromUrl(){
+  try {
+    if (location.search.indexOf('room=') >= 0 && window.history && history.replaceState){
+      const u = new URL(location.href);
+      u.searchParams.delete('room');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+  } catch (e) {}
+}
 $('netLeaveBtn').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
   Net.leave();
+  stripRoomFromUrl();
   setStat('已斷線，轉回單機（可再撳連線）');
+});
+$('againMatch').addEventListener('click', function(){
+  Snd.ensure(); Snd.click(); saveName();
+  Net.leave();
+  stripRoomFromUrl();
+  over = false; phase = 'ready';
+  $('over').classList.add('hide'); $('count').classList.add('hide');
+  $('start').classList.remove('hide');
+  renderLobby(0);
+  setStat('已斷線離開原房間，自動配對新對手中…');
+  setTimeout(function(){
+    Net.startAuto();
+    setStat('🔌 已斷線 · 自動配對中… 搵到新對手會入新房 10 秒後開戰');
+  }, 350);
 });
 $('autoBtn').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
@@ -5575,6 +5628,7 @@ targetRing = new THREE.Mesh(
 targetRing.rotation.x = -Math.PI / 2; targetRing.position.y = 0.04; targetRing.visible = false; scene.add(targetRing);
 
 window.__G = function(){ return {
+  roomCode: roomCode, lobbyT: lobbyT,
   mySlot: mySlot, netRole: netRole, phase: phase, timeLeft: timeLeft, elapsed: elapsed,
   humanSlots: Object.keys(humanSlots).map(Number), netNames: Object.assign({}, netNames),
   camYaw: camYaw, cam: { x: cam.x, z: cam.z, zoom: cam.zoom },
