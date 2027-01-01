@@ -1342,17 +1342,17 @@ function formationOffset(i, form, total){
   if (form === 'shield'){
     const side = Math.max(2, Math.ceil(Math.sqrt(total || 9)));
     const row = Math.floor(i / side), col = i % side;
-    return { x: (col - (side - 1) / 2) * 0.48, z: (row - (side - 1) / 2) * 0.48 };
+    return { x: (col - (side - 1) / 2) * 0.52, z: (row - (side - 1) / 2) * 0.52 };
   }
   if (form === 'spread'){
-    const r = 0.50 + Math.sqrt(i) * 0.38;
+    const r = 0.55 + Math.sqrt(i) * 0.40;
     const a = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.30;
     return { x: Math.sin(a) * r * 1.35, z: -Math.cos(a) * r * 0.62 };
   }
   // rush：箭頭楔形，前排窄、後排闊
   const row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2);
   const idx = i - (row * (row + 1)) / 2;
-  return { x: (idx - row / 2) * 0.50, z: -row * 0.42 };
+  return { x: (idx - row / 2) * 0.52, z: -row * 0.52 };
 }
 function applyFormation(g, form){
   if (!g || g.dead || g.kind !== 'player') return;
@@ -1682,7 +1682,8 @@ function updatePlayerEntity(dt, e){
     const reach = city ? 1.18 : DETECT_PLAYER * 0.88;
     if (d > reach){
       const mv = Math.min(d - reach, spd * dt);
-      e.x += dx / d * mv; e.z += dz / d * mv; e.moving = 1;
+      slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
+      e.moving = 1;
     } else if (city && e.cd <= 0){
       e.cd = T0.cd; e.atk = 1;
       attackCity(e, city);
@@ -1690,11 +1691,11 @@ function updatePlayerEntity(dt, e){
     return;
   }
 
-  // 移動／原地待命：跟住兵團陣型行到指令點
+  // 移動／原地待命：跟住兵團陣型行到指令點（移動撞牆：唔會疊入其他人）
   const dx = op.x + e.offx - e.x, dz = op.z + e.offz - e.z, d = Math.hypot(dx, dz);
   if (d > 0.06){
     const mv = Math.min(d, spd * dt);
-    e.x += dx / d * mv; e.z += dz / d * mv;
+    slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
     e.face = Math.atan2(dx, dz);
     e.moving = 1;
   } else if (!g.arrived){
@@ -1855,6 +1856,7 @@ function sendWave(owner, typeKey, n, target){
 
 /* ================= 移動 / 戰鬥 ================= */
 function updateEntities(dt){
+  rebuildGrid();
   for (let i = 0; i < entities.length; i++){
     const e = entities[i];
     if (!e.alive) continue;
@@ -1879,7 +1881,7 @@ function updateEntities(dt){
       if (g.kind === 'march' && d < 1.6) g.state = 'fight';
       if (d > T0.range){
         const mv = Math.min(d - T0.range * 0.9, T0.spd * (boost ? 1.5 : 1) * dt);
-        e.x += dx / d * mv; e.z += dz / d * mv;
+        slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
         e.moving = 1;
       } else if (e.cd <= 0){
         e.cd = T0.cd; e.atk = 1;
@@ -1893,7 +1895,7 @@ function updateEntities(dt){
       e.face = Math.atan2(dx, dz);
       if (d > 0.95){
         const mv = Math.min(d - 0.95, T0.spd * (boost ? 1.5 : 1) * dt);
-        e.x += dx / d * mv; e.z += dz / d * mv;
+        slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
         e.moving = 1;
       } else if (e.cd <= 0){
         e.cd = T0.cd; e.atk = 1;
@@ -1904,12 +1906,55 @@ function updateEntities(dt){
       const d = Math.hypot(dx, dz);
       if (d > 0.05){
         const mv = Math.min(d, T0.spd * SPEEDM * (boost ? 1.5 : 1) * dt);
-        e.x += dx / d * mv; e.z += dz / d * mv;
+        slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
         e.face = Math.atan2(dx, dz);
         e.moving = 1;
       }
     }
   }
+}
+
+/* 每隻兵獨立 collider：空間網格 + 移動撞牆（行軍都唔准踩入他人 collider） */
+const MOVE_MIN = 0.5, CELL = 0.6;
+const grid = new Map();
+function gridKey(cx, cz){ return cx * 8192 + cz; }
+function rebuildGrid(){
+  grid.clear();
+  for (let i = 0; i < entities.length; i++){
+    const e = entities[i];
+    if (!e.alive) continue;
+    const k = gridKey(Math.floor(e.x / CELL), Math.floor(e.z / CELL));
+    let arr = grid.get(k);
+    if (!arr){ arr = []; grid.set(k, arr); }
+    arr.push(e);
+  }
+}
+const _nb = [];
+function neighbors(x, z, out){
+  out.length = 0;
+  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){
+    const arr = grid.get(gridKey(cx + i, cz + j));
+    if (arr) for (let k = 0; k < arr.length; k++) out.push(arr[k]);
+  }
+  return out;
+}
+function tryMove(e, nx, nz){
+  neighbors(nx, nz, _nb);
+  for (let i = 0; i < _nb.length; i++){
+    const o = _nb[i];
+    if (o === e || !o.alive) continue;
+    const dx = nx - o.x, dz = nz - o.z;
+    if (dx * dx + dz * dz < MOVE_MIN * MOVE_MIN) return false;
+  }
+  e.x = nx; e.z = nz;
+  return true;
+}
+function slideMove(e, nx, nz){
+  if (tryMove(e, nx, nz)) return true;
+  if (tryMove(e, nx, e.z)) return true;   /* 沿 x 滑 */
+  if (tryMove(e, e.x, nz)) return true;   /* 沿 z 滑 */
+  return false;                            /* 完全被擋：排隊等 */
 }
 
 /* 兵與兵之間互相推開，唔會疊埋一舊（每隻兵獨立 collider） */
