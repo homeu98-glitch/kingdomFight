@@ -536,7 +536,7 @@ buildLayout(10);
 
 /* 易贏節奏：玩家產兵快、攻城痛、守軍出得少；AI 稍慢 */
 const ROUND = 180, SPEEDM = 2.15;
-const GROUND = 0.02, DETECT = 2.6, DETECT_PLAYER = 1.75, COUNTER = 1.5, SQUAD = 5, MAXENT = 8, US = 1.85;
+const GROUND = 0.02, DETECT = 2.6, DETECT_PLAYER = 2.30, COUNTER = 1.5, SQUAD = 5, MAXENT = 8, US = 1.85;
 const MAX_PLAYER_UNITS = 28;             // 有控兵之後唔需要咁多兵
 const HP_KINGDOM = 50, HP_NEUTRAL = 22, SALLY_MAX = 6, CITY_DMG = 0.72, HP_REGEN = 0.6;
 const PLAYER_RATE = 1.10, AI_RATE = 1.02, NEUT_RATE = 0.55;
@@ -549,7 +549,7 @@ const PROD = { sword: 0.455, arch: 0.455, pike: 0.455 };  /* 每種兵基準 2 �
 const RATE_SUM = PROD.sword + PROD.arch + PROD.pike;
 const T = {
   sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.75, ranged:false, beats:'arch' },
-  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:1.75, spd:0.85, cd:1.00, ranged:true,  beats:'pike' },
+  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:2.30, spd:0.70, cd:1.00, ranged:true,  beats:'pike' },
   pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:0.85, ranged:false, beats:'sword' },
   militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:0.80, ranged:false, beats:null }
 };
