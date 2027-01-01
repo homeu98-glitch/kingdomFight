@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="kfd-build" content="20270101174929">
+<meta name="kfd-build" content="20270101180520">
 <title>王國大亂鬥 3D · 分兵陣型＋多人同步 v13</title>
 <style>
   :root{ --pink:#ff4d8d; --gold:#ffd166; --ink:#ffffff; --muted:#b8c6e0; --dark:#141a26; }
@@ -2189,12 +2189,14 @@ function formationOffset(i, form, total){
 function applyFormation(g, form){
   if (!g || g.dead || g.kind !== 'player') return;
   g.form = form;
-  const n = g.entities.length;
+  const alive = g.entities.filter(function(e){ return e.alive; });
+  const n = alive.length;
+  if (!n) return;
+  let mx = 0, mz = 0;
+  const offs = alive.map(function(e, i){ const o = formationOffset(i, form, n); mx += o.x; mz += o.z; return o; });
+  mx /= n; mz /= n;
   for (let i = 0; i < n; i++){
-    const e = g.entities[i];
-    if (!e.alive) continue;
-    const off = formationOffset(i, form, n);
-    e.offx = off.x; e.offz = off.z;
+    alive[i].offx = offs[i].x - mx; alive[i].offz = offs[i].z - mz;
   }
 }
 function createPlayerSquad(x, z, isHome, slot, form){
@@ -3166,15 +3168,16 @@ function mergePlayerEntities(list, pos, isHome, form){
   for (let i = 0; i < alive.length; i++){
     const e = alive[i];
     e.group = g;
-    const off = formationOffset(i, f, alive.length);
-    e.offx = off.x; e.offz = off.z;
+    e.moveDone = false;
     e.target = null;
     g.entities.push(e);
   }
+  applyFormation(g, f);
   g.order = { type: 'move', x: pos.x, z: pos.z };
   g.orderPoint = { x: pos.x, z: pos.z };
   g.arrived = false;
   recomputeCounts(g);
+  g.sel = slot; /* 即使係 guest 觸發全選，都要喺房主快照標記 g.sel=slot 俾 guest 揀返呢隊兵 */
   if (slot === mySlot) selectSquad(g.id);
   ringFx(pos.x, pos.z, 0xffe066, 1.5, 0.35);
   return g;
@@ -3294,7 +3297,8 @@ function issueSquadOrder(g, wx, wz, explicit){
     ringFx(wx, wz, 0xffe066, 1.4, 0.35);
   }
   g.state = 'march'; g.arrived = false;
-  for (let i = 0; i < g.entities.length; i++) g.entities[i].target = null;
+  applyFormation(g, g.form);
+  for (let i = 0; i < g.entities.length; i++){ g.entities[i].target = null; g.entities[i].moveDone = false; }
   if (g.owner === mySlot) Snd.go();
   return true;
 }
@@ -3318,7 +3322,7 @@ function updatePlayerEntity(dt, e){
 
   // 移動令優先：明確「去呢點」指令會一直行去目的地，唔會俾路邊敵人拉走晒！
   // 只有行到終點（g.arrived）或者佢自己行入攻擊範圍先會出手（邊行邊打唔停腳）。
-  const explicitMove = (g.order && g.order.type === 'move' && !g.arrived);
+  const explicitMove = (g.order && g.order.type === 'move' && !e.moveDone);
   let td = e.target ? Math.hypot(e.target.x - e.x, e.target.z - e.z) : Infinity;
   const dropDist = explicitMove ? Math.max(ERANGE, 1.5) : DETECT_PLAYER * 1.4;
   if (e.target && (!e.target.alive || (e.target.invisT || 0) > 0 || td > dropDist)) e.target = null;
@@ -3381,18 +3385,20 @@ function updatePlayerEntity(dt, e){
 
   // 移動／原地待命：附近有落咗地嘅金幣就順手行過去執（1.6 內見到就撿）
   let txc = op.x + e.offx, tzc = op.z + e.offz;
-  if (coins.length){
+  if (!explicitMove && coins.length){
     const nc = nearestLandedCoin(e.x, e.z, 2.4);
     if (nc){ txc = nc.x; tzc = nc.z; }
   }
   const dx = txc - e.x, dz = tzc - e.z, d = Math.hypot(dx, dz);
-  if (d > 0.06){
+  const arriveTol = explicitMove ? 0.28 : 0.06;
+  if (d > arriveTol){
     const mv = Math.min(d, spd * dt);
     slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
     e.face = Math.atan2(dx, dz);
     e.moving = 1;
-  } else if (!g.arrived){
-    g.arrived = true;
+  } else {
+    if (explicitMove) e.moveDone = true;
+    if (!g.arrived) g.arrived = true;
     if (g.homeRally && Math.hypot(g.x - rp.x, g.z - rp.z) < 1.6) g.state = 'idle';
   }
 }
@@ -3748,6 +3754,9 @@ function updateGroups(dt){
     if (n > 0){ g.x = sx / n; g.z = sz / n; }
 
     if (g.kind === 'player'){
+      let doneN = 0, aliveN = 0;
+      for (let i = 0; i < g.entities.length; i++) if (g.entities[i].alive){ aliveN++; if (g.entities[i].moveDone) doneN++; }
+      g.arrived = !g.order || g.order.type !== 'move' ? true : (aliveN > 0 && doneN >= aliveN * 0.85);
       if (selectedGid === g.id) updateSqChip();
       continue;
     }
@@ -6062,7 +6071,7 @@ function findTapEnemy(wx, wz){
   let best = null, bd = 1.65 * SC;
   for (let i = 0; i < cities.length; i++){
     const c = cities[i];
-    if (!cityTargetable(c, slot)) continue;
+    if (!cityTargetable(c, mySlot)) continue;
     const d = Math.hypot(c.x - wx, c.z - wz);
     if (d < bd){ bd = d; best = { type: 'city', id: c.id }; }
   }
@@ -6108,9 +6117,14 @@ cv.addEventListener('pointerdown', function(e){
   if (ptrs.size === 1){
     const l = localXY(e.clientX, e.clientY);
     const squad = (phase === 'play' && e.button !== 2) ? pickPlayerSquad(l.x, l.y) : null;
-    if (squad){
+    const curSel = selectedSquad();
+    if (squad && (!curSel || squad.id === curSel.id)){
       selectSquad(squad.id);
       cmdDrag = { gid: squad.id, wx: squad.x, wz: squad.z, sx: e.clientX, sy: e.clientY, pt: null, moved: false };
+      drag = null;
+    } else if (squad){
+      /* 已有選中兵團（例如 ★全選 大軍）：撳到路過嘅細隊唔好搶走選擇權，撳一下係叫已選大軍行去嗰點；按住拖走先指揮呢一隊 */
+      cmdDrag = { gid: squad.id, wx: squad.x, wz: squad.z, sx: e.clientX, sy: e.clientY, pt: null, moved: false, keepSelOnTap: true };
       drag = null;
     } else {
       drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
@@ -6162,7 +6176,10 @@ function endPtr(e){
     const pt = screenToGround(p.x, p.y);
     if (pt && Math.hypot(p.x - cd.sx, p.y - cd.sy) > 8){
       netCmd({ c: 'order', gid: cd.gid, x: pt.x, z: pt.z, explicit: null });
+      if (cd.keepSelOnTap) selectSquad(cd.gid);
       updatePill();
+    } else if (cd.keepSelOnTap){
+      handleMapTap(p.x, p.y);
     }
     return;
   }
@@ -7722,6 +7739,7 @@ window.__SETTIME = function(sec){ timeLeft = sec; };
 window.__HURT = function(faction, count){ let n = 0; for (let i = 0; i < entities.length; i++){ const e = entities[i]; if (e.alive && e.faction === faction){ e.hp = 0.1; e.troops = Math.max(1, e.troops || 1); killEntity(e, 0); n++; if (n >= (count || 1)) break; } } return n; };
 window.__DROPTEST = function(x, z){ dropOneCoin(x, z, 5); };
 window.__SPAWNF = function(faction, k, n, x, z){ const g = createPlayerSquad(x, z, false, faction, "rush"); for(let i=0;i<(n||4);i++) addSoldierToSquad(g, k||"sword", false); return g.id; };
+window.__W2S = function(wx, wz){ const p = project(wx, 0.05, wz); const r = cv.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
 
 const QP = new URLSearchParams(location.search);
 $('roomIn').value = QP.get('room') || '';
