@@ -12,15 +12,20 @@ const assert = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fai
     const cA = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const cB = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const A = await cA.newPage(), B = await cB.newPage();
+    const cC = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const C = await cC.newPage();
     const errA = [], errB = [];
     A.on('pageerror', e => errA.push(e.message)); B.on('pageerror', e => errB.push(e.message));
     await A.goto(base + '?n=6'); await A.fill('#nameIn', '明仔'); await A.fill('#roomIn', room); await A.click('#netJoin');
     await A.waitForFunction(r => window.__G() && window.__G().roomCode === r, room, { timeout: 20000 });
     await B.goto(base + '?n=6'); await B.fill('#nameIn', '肥仔強'); await B.fill('#roomIn', room); await B.click('#netJoin');
     await B.waitForFunction(r => window.__G() && window.__G().roomCode === r, room, { timeout: 20000 });
-    await A.waitForFunction(() => Object.keys(window.__G().humanSlots).length === 2, null, { timeout: 12000 });
+    await C.goto(base + '?n=6'); await C.fill('#nameIn', '第三玩家'); await C.fill('#roomIn', room); await C.click('#netJoin');
+    await C.waitForFunction(r => window.__G() && window.__G().roomCode === r, room, { timeout: 20000 });
+    await A.waitForFunction(() => Object.keys(window.__G().humanSlots).length === 3, null, { timeout: 12000 });
     await A.waitForFunction(() => window.__G().phase === 'play', null, { timeout: 30000 });
     await B.waitForFunction(() => window.__G().phase === 'play', null, { timeout: 20000 });
+    await C.waitForFunction(() => window.__G().phase === 'play', null, { timeout: 20000 });
     await A.waitForTimeout(1500);
 
     const bSlot = await B.evaluate(() => window.__G().mySlot);

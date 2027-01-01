@@ -166,7 +166,10 @@
   .sk{flex:none !important;width:52px !important;height:52px !important;min-height:52px !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;position:relative;line-height:1}
   @media (max-width:430px){ .hud-mid .lbl{display:none} .hud-mid .rate{display:none} .ttl{font-size:11px} }
   .sk#skMagic.on{filter:brightness(1.2);box-shadow:0 4px 0 #1a120c,0 0 14px rgba(210,160,255,.7)}
-  .actBtn.off{filter:saturate(.35) brightness(.78)}
+  .actBtn.off{filter:grayscale(1) brightness(.6)}
+  .sk.off{filter:grayscale(1) brightness(.55) !important;opacity:.85}
+  .tool.dis{filter:grayscale(1) brightness(.58);opacity:.72}
+  .ultBtn.off{filter:grayscale(1) brightness(.58)}
   #skTower{font-size:24px;background:linear-gradient(180deg,#f4c58b,#b9722c)}
   #skTower.on{filter:brightness(1.2);box-shadow:0 4px 0 #1a120c,0 0 14px rgba(255,196,80,.85)}
   #towerCostTag{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:900;
@@ -200,7 +203,8 @@
     background:radial-gradient(circle at 38% 28%,#f58af0,#a828c4);border:2px solid #ffe3a0;border-radius:12px;padding:1px 5px;line-height:1.25;box-shadow:0 2px 0 #2a0d2e}
   .scard .rarTag{position:absolute;top:4px;right:3px;font-size:8px;font-weight:900;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);opacity:.95}
   .scard .stars{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:8px;color:#ffe066;text-shadow:0 1px 2px #000;letter-spacing:-.5px;pointer-events:none}
-  .scard.dis{filter:grayscale(.62) brightness(.72)}
+  .scard.dis{filter:grayscale(1) brightness(.55) contrast(.92)}
+  .scard.dis .costGem{background:linear-gradient(180deg,#7b8494,#454d5c);border-color:#9aa4b5;color:#eef2f7;box-shadow:0 2px 0 rgba(0,0,0,.4)}
   .scard.down,.scard.dragSrc{transform:translateY(4px);opacity:.55}
   .scard.aiming{box-shadow:0 0 0 3px #ffe066,0 4px 0 #120c09;transform:translateY(-3px)}
   .scard.cyclePop{animation:cardHit .25s ease-out}
@@ -557,7 +561,7 @@
   .card:active{transform:translateY(4px);box-shadow:0 0 0 #120c09, inset 0 2px 0 rgba(255,220,150,.4)}
   .card.hit{animation:cardHit .16s ease-out}
   @keyframes cardHit{0%{filter:brightness(1.55)}100%{filter:none}}
-  .card.dis{filter:grayscale(.5) brightness(.74)}
+  .card.dis{filter:grayscale(1) brightness(.55) contrast(.92)}
   .card.dis .ct{background:#5a657a;border-color:#8a94a8}
 
   /* ===== 彈層 ===== */
@@ -707,7 +711,7 @@
       <div class="ttl2">王國大亂鬥</div>
       <div class="sub">3 分鐘 · 手動控兵 · 分兵陣型 · 多人同房</div>
       <div class="netrow"><span>你嘅名</span><input id="nameIn" maxlength="8" placeholder="玩家" autocomplete="off"></div>
-      <div id="lobby" class="hide"><div id="lobbyCd"></div><div id="lobbySub">新玩家加入會重新倒數 10 秒</div><div id="lobbyNames"></div><button id="lobbyLeaveBtn" type="button">🔌 斷線離開房間</button></div>
+      <div id="lobby" class="hide"><div id="lobbyCd"></div><div id="lobbySub">純真人對戰（冇電腦 AI）· 新玩家加入會重新倒數 10 秒</div><div id="lobbyNames"></div><button id="lobbyLeaveBtn" type="button">🔌 斷線離開房間</button></div>
       <div class="btnrow">
         <button id="share">🔗 分享連結</button>
         <button id="autoBtn">🎲 自動配對</button>
@@ -1826,7 +1830,8 @@ function rallyOf(slot){
   return { x: Math.cos(a) * (R - 2.1), z: Math.sin(a) * (R - 2.1) };
 }
 function fallbackName(i){ const n = NAMES[i]; return (n && n !== '你') ? n : ('玩家' + (i + 1)); }
-function realName(i){ return netNames[i] || (i === mySlot && myName ? myName : '') || fallbackName(i); }
+const matchSlotNames = {};
+function realName(i){ return netNames[i] || matchSlotNames[i] || (i === mySlot && myName ? myName : '') || fallbackName(i); }
 function dispName(i){ return (i === mySlot && humanSlots[mySlot]) ? '你' : realName(i); }
 function escNm(s){ return String(s == null ? '' : s).replace(/[<>&"']/g, ''); }
 /* ---- Lobby：名／倒數／自動人數 ---- */
@@ -1935,6 +1940,13 @@ function addCity(c){
 }
 
 function paintCity(c){
+  if (isEmptyHomePlot(c)){
+    if (c.group) c.group.visible = false;
+    if (c.labelEl) c.labelEl.style.display = 'none';
+    return;
+  }
+  if (c.group) c.group.visible = true;
+  if (c.labelEl) c.labelEl.style.display = '';
   const dead = c.home && !c.alive;
   const owner = c.owner;
   const col = dead ? GRAY : (owner >= 0 ? HEX[owner] : GRAY);
@@ -3427,7 +3439,7 @@ function updatePlayerEntity(dt, e){
 /* ================= 目標 ================= */
 function cityTargetable(c, slot){
   const s = (slot === undefined ? mySlot : slot);
-  if (!c) return false;
+  if (!c || isEmptyHomePlot(c)) return false;
   if (c.home && !c.alive) return false;
   return c.owner !== s;
 }
@@ -3818,7 +3830,7 @@ function updateGroups(dt){
 }
 
 function enemyCityOf(owner, city){
-  if (!city) return false;
+  if (!city || isEmptyHomePlot(city)) return false;
   if (city.home && !city.alive) return false;
   return city.owner !== owner;
 }
@@ -3870,6 +3882,7 @@ function handleArrival(g, city){
 
 /* 攻方砍城防：血到 0 就破城 */
 function attackCity(e, city){
+  if (!city || isEmptyHomePlot(city) || (city.home && !city.alive)) return;
   let dmg = T[e.type].dmg * e.troops * CITY_DMG * TIER_DMG[e.tier || 0] * (e.upg ? e.upg.dmg : 1);
   if (skOf(city.owner).guard.active > 0) dmg *= 0.4;
   city.hp -= dmg;
@@ -3988,7 +4001,67 @@ function captureCity(city, winner){
   }
 }
 
-/* ================= AI ================= */
+/* ================= AI（只限單機 offline；連機一律純真人） ================= */
+let humanAtStart = 1, prevHumanSlotsLive = {};
+function noAI(){ return netRole !== 'offline'; }
+function isEmptyHomePlot(c){ return !!(c && c.home && c.id < N && noAI() && !humanSlots[c.id]); }
+function countHumanKingdoms(){
+  let n = 0;
+  for (let i = 0; i < N; i++) if (humanSlots[i] && cities[i] && cities[i].alive) n++;
+  return n;
+}
+function applyEmptyHomeVisual(c){
+  if (!c || !c.home || c.id >= N) return;
+  const hide = isEmptyHomePlot(c);
+  if (c.group) c.group.visible = !hide;
+  if (c.labelEl) c.labelEl.style.display = hide ? 'none' : '';
+}
+function syncEmptyHomeVisuals(){
+  for (let i = 0; i < N && i < cities.length; i++){
+    const c = cities[i];
+    if (netRole === 'guest' && phase === 'ready' && c && c.home){
+      const wantAlive = !!humanSlots[i];
+      if (c.alive !== wantAlive){ c.alive = wantAlive; if (wantAlive){ c.hp = HP_KINGDOM; c.pool = { sword: 6, arch: 5, pike: 3 }; } paintCity(c); }
+    }
+    applyEmptyHomeVisual(c);
+  }
+}
+function retireLeftKingdom(victim){
+  const c = cities[victim];
+  if (!c || !c.alive) return;
+  c.alive = false; c.hp = 0; c.pool = emptyPool(); c.rate = 0;
+  paintCity(c); applyEmptyHomeVisual(c);
+  for (let i = 0; i < cities.length; i++){
+    const x = cities[i];
+    if (!x.home && x.owner === victim){ x.owner = -1; x.hp = x.maxHp; x.pool = { militia: 6 }; x.sallyCd = 0.6; x.lastHit = 0; paintCity(x); }
+  }
+  for (let ti = towers.length - 1; ti >= 0; ti--) if (towers[ti].owner === victim) removeTowerObjAt(ti, true);
+  explodeKingdomUnits(victim);
+  deaths[victim] = { k: -1, sec: Math.max(1, Math.round(ROUND - timeLeft)) };
+  const nm = escNm(realName(victim));
+  const msg = '📴 <b>' + nm + '</b> 已離線出局，佢嘅士兵全部爆咗做金幣！';
+  say(msg);
+  if (netRole === 'host') broadcastEv({ k: 'say', msg: msg });
+}
+function syncNoAIHost(){
+  if (netRole === 'guest' || netRole === 'offline') return;
+  for (let i = 0; i < N && i < cities.length; i++){
+    const c = cities[i];
+    if (!c || !c.home) continue;
+    const nowH = !!humanSlots[i];
+    if (!nowH){
+      if (prevHumanSlotsLive[i] && phase === 'play' && c.alive) retireLeftKingdom(i);
+      else if (c.alive){ c.alive = false; c.hp = 0; c.rate = 0; c.pool = emptyPool(); paintCity(c); }
+      c.rate = 0;
+      applyEmptyHomeVisual(c);
+    } else {
+      if (phase === 'ready' && !c.alive){ c.alive = true; c.hp = HP_KINGDOM; c.maxHp = HP_KINGDOM; c.pool = { sword: 6, arch: 5, pike: 3 }; c.rate = PLAYER_RATE; paintCity(c); }
+      applyEmptyHomeVisual(c);
+    }
+    prevHumanSlotsLive[i] = nowH;
+  }
+}
+
 function aiPickTarget(i){
   const lead = leaderIdx();
   const cand = [];
@@ -4016,6 +4089,7 @@ function aiPickTarget(i){
 }
 
 function aiStep(dt){
+  if (netRole !== 'offline') return; /* 連機絕對冇 AI 出波 */
   for (let i = 1; i < N; i++){
     const c = cities[i];
     if (!c.alive || humanSlots[i]) continue;
@@ -4099,10 +4173,11 @@ function update(dt, now){
   elapsed += dt;
   timeLeft -= dt;
 
+  syncNoAIHost();
   for (let i = 0; i < cities.length; i++){
     const c = cities[i];
     if (c.owner < 0) continue;
-    if (c.home && !c.alive) continue;
+    if (c.home && (!c.alive || isEmptyHomePlot(c))) continue;
     const k = c.rate;
     /* 生成節奏分段：頭 1 分鐘 2 秒一隻 → 中段 1.5 秒 → 最後 1 分鐘 1 秒 */
     const sm = elapsed < 60 ? 1 : elapsed < 120 ? 1.3333 : 2;
@@ -4176,7 +4251,7 @@ function update(dt, now){
   checkMyElimination();
   let aliveN = 0, last = -1;
   for (let i = 0; i < N; i++) if (cities[i].alive){ aliveN++; last = i; }
-  if (aliveN === 1 && !over){
+  if (aliveN === 1 && !over && (noAI() ? (humanAtStart > 1 || deaths.filter(Boolean).length > 0) : true)){
     endGame('last', last);
     return;
   }
@@ -4458,6 +4533,7 @@ function updateRangeRings(){
 
 function updateVisuals(dt, now){
   syncDeadView();
+  if (netRole !== 'offline') syncEmptyHomeVisuals();
   updateTowerVisuals(dt);
   updateCoinVisuals(dt, now);
   updateWeirdVisuals(dt, now);
@@ -4535,6 +4611,8 @@ function updateVisuals(dt, now){
   const tgt = resolveTarget();
   for (let i = 0; i < cities.length; i++){
     const c = cities[i];
+    if (isEmptyHomePlot(c)){ if (c.labelEl.style.display !== 'none') c.labelEl.style.display = 'none'; continue; }
+    else if (c.labelEl.style.display === 'none') c.labelEl.style.display = '';
     const p = project(c.x, c.home ? 2.85 : 2.25, c.z);
     c.labelEl.style.transform = 'translate(-50%,-50%) translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)';
     const dead = c.home && !c.alive;
@@ -4752,7 +4830,7 @@ function towerPlacementError(slot, x, z){
   if (Math.hypot(x, z) > R + 1.0) return '🗼 超出地圖範圍，請放喺戰場入面';
   if (countTowersOf(slot) >= TOWER_MAX) return '🗼 每人最多起 ' + TOWER_MAX + ' 座箭塔（已滿）';
   for (let i = 0; i < towers.length; i++) if (Math.hypot(x - towers[i].x, z - towers[i].z) < 2.6) return '🗼 同其他箭塔太近，請隔遠少少';
-  for (let i = 0; i < cities.length; i++) if (cities[i].home || cities[i].alive) if (Math.hypot(x - cities[i].x, z - cities[i].z) < (cities[i].home ? 3.6 : 2.9)) return '🗼 離城堡太近，請放喺城堡外圍空地';
+  for (let i = 0; i < cities.length; i++) if (!isEmptyHomePlot(cities[i]) && (cities[i].home || cities[i].alive)) if (Math.hypot(x - cities[i].x, z - cities[i].z) < (cities[i].home ? 3.6 : 2.9)) return '🗼 離城堡太近，請放喺城堡外圍空地';
   return '';
 }
 function tryBuildTowerAt(x, z){
@@ -4912,7 +4990,7 @@ function updateSpellMenuUI(){
     const tc = countTowersOf(mySlot), tAfford = goldOf(mySlot) >= TOWER_COST && tc < TOWER_MAX && phase === 'play' && cities[mySlot] && cities[mySlot].alive;
     const tTxt = TOWER_COST + '💰·' + tc + '/' + TOWER_MAX;
     if (ttag.textContent !== tTxt) ttag.textContent = tTxt;
-    const skT = $('skTower'); if (skT) skT.classList.toggle('off', !tAfford && !aimTower);
+    const skT = $('skTower'); if (skT) skT.classList.toggle('off', !tAfford);
   }
   const g = goldOf(mySlot);
   document.querySelectorAll('#magicMenu [data-sp]').forEach(function(b){
@@ -4994,6 +5072,14 @@ function updateCards(){
     if (bar._w !== w){ bar.style.width = w; bar._w = w; }
     barEl.classList.toggle('ok', afford);
   });
+  const skU = $('skUpg');
+  if (skU){
+    const anyNext = !!(nextUpg(mySlot, 'sword') || nextUpg(mySlot, 'arch') || nextUpg(mySlot, 'pike'));
+    skU.classList.toggle('off', !can || !anyNext);
+  }
+  const bA = $('bAll'), bS = $('bSplit');
+  if (bA) bA.classList.toggle('dis', !can || countFactionUnits(mySlot) === 0);
+  if (bS){ const sel = selectedSquad(); bS.classList.toggle('dis', !can || !sel || totalCounts(sel.counts) < 2); }
 }
 
 /* ================= 結算 ================= */
@@ -5167,7 +5253,7 @@ function renderEndScreen(){
 
   /* 排名：冠軍第 1，其餘優先比殺敵數（同分比滅國數），每行列明殺咗幾多、滅咗邊啲國 */
   const rank = [];
-  for (let i = 0; i < N; i++) if (cities[i]) rank.push({ owner: i, kills: Math.round(pStatsOf(i).kills), dest: pStatsOf(i).destroyed || [], troops: kingdomTotal(i), alive: cities[i].alive, sec: deaths[i] ? deaths[i].sec : 0 });
+  for (let i = 0; i < N; i++) if (cities[i] && (!noAI() || humanSlots[i] || deaths[i])) rank.push({ owner: i, kills: Math.round(pStatsOf(i).kills), dest: pStatsOf(i).destroyed || [], troops: kingdomTotal(i), alive: cities[i].alive, sec: deaths[i] ? deaths[i].sec : 0 });
   rank.sort(function(a, b){
     if (a.owner === wSlot) return -1;
     if (b.owner === wSlot) return 1;
@@ -5178,7 +5264,8 @@ function renderEndScreen(){
   });
   $('ovRank').innerHTML = rank.map(function(r, i){
     const nm = escNm(realName(r.owner)) + (r.owner === mySlot ? '（你）' : '');
-    const dTxt = r.dest.length ? ('💥 滅：' + r.dest.map(function(v){ return escNm(realName(v)); }).join('、')) : (r.alive ? '未滅過國' : '☠ 第 ' + r.sec + ' 秒亡國');
+    const leftMid = !!(deaths[r.owner] && deaths[r.owner].k === -1 && !r.alive);
+    const dTxt = leftMid ? '📴 中途離線出局' : (r.dest.length ? ('💥 滅：' + r.dest.map(function(v){ return escNm(realName(v)); }).join('、')) : (r.alive ? '未滅過國' : '☠ 第 ' + r.sec + ' 秒亡國'));
     return '<div class="rk' + (i === 0 ? ' top1' : '') + (r.owner === mySlot ? ' me' : '') + '">' +
       '<span class="m">' + (r.owner === wSlot ? '🏆' : (i + 1)) + '</span>' +
       '<div class="rkMid"><span class="n" style="color:' + CSS[r.owner] + '">' + nm + '</span><span class="rkSub">' + dTxt + '</span></div>' +
@@ -6036,7 +6123,18 @@ function init(){
       hp: HP_NEUTRAL, maxHp: HP_NEUTRAL, sallyCd: 0, lastHit: 0
     }));
   });
-  cities.forEach(paintCity);
+  if (netRole !== 'offline'){
+    for (let i = 0; i < N; i++){
+      if (!humanSlots[i] && cities[i]){
+        const c = cities[i];
+        c.alive = false; c.hp = 0; c.rate = 0; c.pool = emptyPool();
+      }
+    }
+  }
+  cities.forEach(function(c){ paintCity(c); applyEmptyHomeVisual(c); });
+  humanAtStart = countHumanKingdoms();
+  prevHumanSlotsLive = {};
+  for (const s in humanSlots) prevHumanSlotsLive[+s] = true;
 
   elapsed = 0; timeLeft = ROUND; over = false; running = false;
   phase = 'ready'; countT = 0; countShown = '';
@@ -6083,6 +6181,8 @@ function tickCountdown(dt){
   if (countT <= 0){
     $('count').classList.add('hide');
     phase = 'play'; running = true; over = false;
+    humanAtStart = countHumanKingdoms();
+    syncNoAIHost();
     if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot() });
   }
 }
@@ -6441,7 +6541,8 @@ function updateHandCardsState(){
       const b = btns[i], k = b.dataset.sp, sp = SPELLS[k]; if (!sp) continue;
       const onCd = cd > 0.05, dis = onCd || g < sp.cost || phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive;
       b.classList.toggle('onCd', onCd);
-      b.classList.toggle('dis', !onCd && dis);
+      b.classList.toggle('dis', dis);
+      b.classList.toggle('noG', g < sp.cost);
       b.classList.toggle('aiming', aimSpell === k && !cardDrag);
       const mask = b.querySelector('.cdMask');
       if (mask){ const t = onCd ? cd.toFixed(1) : ''; if (mask.textContent !== t) mask.textContent = t; }
@@ -6731,6 +6832,8 @@ function runCmd(c, from){
       if (phase === 'ready' && slot !== mySlot) return false;
       lobbyT = 0;
       if (wasEnd) init();
+      syncNoAIHost();
+      humanAtStart = countHumanKingdoms();
       $('start').classList.add('hide'); $('over').classList.add('hide');
       phase = 'count'; countT = 3.4; countShown = ''; over = false; endInfo = null;
       $('count').classList.remove('hide'); $('countTxt').textContent = '3';
@@ -6998,9 +7101,11 @@ function applySnapshot(s){
     const a = s.c[i], c = cities[a[0]];
     if (!c) continue;
     const ownerChanged = c.owner !== a[1];
+    const aliveChanged = c.alive !== !!a[6];
     c.owner = a[1]; c.hp = a[2]; c.pool.sword = a[3]; c.pool.arch = a[4]; c.pool.pike = a[5]; c.alive = !!a[6];
-    if (ownerChanged) paintCity(c);
+    if (ownerChanged || aliveChanged) paintCity(c);
   }
+  syncEmptyHomeVisuals();
 
   window.__snapStage = 'towers';
   if (Array.isArray(s.tw)) syncTowersSnapshot(s.tw);
@@ -7142,6 +7247,7 @@ const Net = (function(){
       if (cid && nameByCid[cid]){ netNames[si] = nameByCid[cid].name; netNameCid[si] = cid; }
     }
     if (myName && mySlot >= 0){ netNames[mySlot] = myName; netNameCid[mySlot] = myCid; }
+    for (let si = 0; si < N; si++) if (netNames[si]) matchSlotNames[si] = netNames[si];
   }
   const SBCFG = { url: '', key: '' };
   const SB_DEF_URL = 'https://ojekjtougpusayvbemmm.supabase.co';
@@ -7291,7 +7397,7 @@ const Net = (function(){
       (m.slots || [0]).forEach(function(s){ humanSlots[s] = true; });
       chosenPlayers = m.n || 10; syncPicks(); init();
       updateNetTag();
-      setStat('房 ' + roomCode + ' · ' + (m.host ? '你係房主' : '你係玩家 ' + mySlot) + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人' + (m.host ? '' : '（等房主開戰）'));
+      setStat('房 ' + roomCode + ' · ' + (m.host ? '你係房主' : '你係玩家 ' + mySlot) + ' · ' + Object.keys(humanSlots).length + ' 人 · 純真人對戰' + (m.host ? '' : '（等房主開戰）'));
       if (m.state) applySnapshot(m.state);
       if (m.phase && m.phase !== 'ready' && netRole === 'guest') applySnapshot(m.state || buildSnapshot());
       if (mode === 'ws') send({ t: 'hello', slot: mySlot, cid: myCid, name: myName, nts: myNameTs });
@@ -7308,8 +7414,8 @@ const Net = (function(){
         startLobbyIfNeeded(); updateLobby();
         if (Object.keys(humanSlots).length > prevHumanN && lobbyT > 0) resetLobbyCountdown();
       }
-      if (netRole === 'host') setStat('房 ' + roomCode + ' · 房主 · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
-      else setStat('房 ' + roomCode + ' · 玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
+      if (netRole === 'host') setStat('房 ' + roomCode + ' · 房主 · ' + Object.keys(humanSlots).length + ' 人 · 純真人對戰');
+      else setStat('房 ' + roomCode + ' · 玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + ' 人 · 純真人對戰');
     } else if (m.t === 'lobby'){
       lobbyT = m.cd || 0;
       if (netRole === 'guest'){
@@ -7359,7 +7465,7 @@ const Net = (function(){
       /* 對齊國數：host 廣播帶 n（快照城市數含中立會撞數，用 n 先準） */
       if (m.n && m.n !== chosenPlayers){
         chosenPlayers = m.n; syncPicks(); init();
-        setStat('房 ' + roomCode + '（Supabase）· 你係玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
+        setStat('房 ' + roomCode + '（Supabase）· 你係玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + ' 人 · 純真人對戰');
       }
       else if (!cities.length){ syncPicks(); init(); }
       /* 快照序號去重：P2P + Supabase 雙路重複到達、或者舊封包遲到都唔會覆蓋新狀態 */
@@ -7536,7 +7642,7 @@ const Net = (function(){
     }
     updateNetTag();
     setStat('房 ' + roomCode + '（Supabase）· ' + (netRole === 'host' ? '你係房主' : '你係玩家 ' + mySlot) +
-      ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人' + (netRole === 'host' ? '' : '（等房主開戰）'));
+      ' · ' + Object.keys(humanSlots).length + ' 人 · 純真人對戰' + (netRole === 'host' ? '' : '（等房主開戰）'));
     if (netRole === 'host'){
       let newPeerJoined = false;
       peers.forEach(function(p){
@@ -7819,6 +7925,21 @@ window.__DROPTEST = function(x, z){ dropOneCoin(x, z, 5); };
 window.__SPAWNF = function(faction, k, n, x, z){ const g = createPlayerSquad(x, z, false, faction, "rush"); for(let i=0;i<(n||4);i++) addSoldierToSquad(g, k||"sword", false); return g.id; };
 window.__RUNCMD_FROM = function(c, from){ return runCmd(c, from); };
 window.__DEADVIEW = function(){ return { deadClass: document.body.classList.contains('dead-view'), bar: $('deadOverlayBar').textContent, chipShown: $('sqChip').classList.contains('show'), grayFilter: getComputedStyle(cv).filter }; };
+window.__AIINFO = function(){
+  const homes = [];
+  for (let i = 0; i < N && i < cities.length; i++){
+    const c = cities[i];
+    if (!c || !c.home) continue;
+    homes.push({ id: i, alive: c.alive, human: !!humanSlots[i], vis: !!(c.group && c.group.visible), lbl: c.labelEl ? c.labelEl.style.display !== 'none' : false, pool: +(poolTotal(c.pool)).toFixed(1) });
+  }
+  const marchByOwner = {};
+  for (let i = 0; i < groups.length; i++){
+    const g = groups[i];
+    if (!g.dead && g.kind === 'march') marchByOwner[g.owner] = (marchByOwner[g.owner] || 0) + 1;
+  }
+  return { noAI: noAI(), netRole: netRole, phase: phase, humanSlots: Object.keys(humanSlots).map(Number), homes: homes, aliveHomes: homes.filter(h => h.alive).length, visibleHomeCastles: homes.filter(h => h.vis && h.lbl).length, marchByOwner: marchByOwner };
+};
+window.__FORCE_HUMAN_SLOT = function(slot, isH){ if (isH) humanSlots[slot] = true; else delete humanSlots[slot]; };
 window.__W2S = function(wx, wz){ const p = project(wx, 0.05, wz); const r = cv.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
 
 const QP = new URLSearchParams(location.search);
@@ -8071,6 +8192,7 @@ function loop(now){
     __pmark('gap');
     if (phase === 'count' && netRole !== 'guest') tickCountdown(dt);
     window.__curStage = 'update';
+    if (netRole === 'host') syncNoAIHost();
     if (phase === 'play' && netRole !== 'guest') update(dt, now);
     else if (netRole === 'guest'){
       window.__curStage = 'guestSkills'; updateSkills(dt);

@@ -55,7 +55,7 @@ function waitPort(url){ return new Promise((res,rej)=>{ let n=0; (function ping(
     await hostPage.waitForTimeout(500);
     const phAfterKill = await hostPage.evaluate(()=>window.__G().phase);
     console.log('phase after guest kills host base (should still be play):', phAfterKill, '| over hidden on guest:', await guestPage.evaluate(()=>document.getElementById('over').classList.contains('hide')));
-    assert(phAfterKill === 'play', 'host city destroyed does NOT end whole match');
+    assert(phAfterKill === 'end', 'pure 2-human no-AI match: destroying opponent castle wins immediately (got ' + phAfterKill + ')');
 
     // guest 將其他敵國亦滅掉觸發 last（呢度直接喺 host 結算 winner = guestSlot）
     await hostPage.evaluate((ws)=>{ window.__END('last', ws); }, guestSlot);
@@ -72,7 +72,7 @@ function waitPort(url){ return new Promise((res,rej)=>{ let n=0; (function ping(
     await hostPage.waitForTimeout(1000);
     const gh2 = await hostPage.evaluate(()=>window.__G()), gg2 = await guestPage.evaluate(()=>window.__G());
     console.log('rematch: phase host/guest =', gh2.phase, gg2.phase, 'alive home count =', gh2.cities.filter(c=>c.alive).length, gg2.cities.filter(c=>c.alive).length, 'guest mySlot unchanged =', gg2.mySlot === guestSlot);
-    assert((gh2.phase==='count'||gh2.phase==='play') && gh2.phase===gg2.phase && gh2.cities.filter(c=>c.alive).length===10, 'rematch resets both');
+    assert((gh2.phase==='count'||gh2.phase==='play') && gh2.phase===gg2.phase && gh2.cities.filter(c=>c.owner >= 0 && c.alive).length===2 && gg2.cities.filter(c=>c.owner >= 0 && c.alive).length===2, 'rematch resets both & revives ONLY 2 human kingdoms (no AI revived)');
     assert(errs.length === 0, 'no page errors');
     console.log('errs:', errs.join(' | ')||'none');
     await b.close();

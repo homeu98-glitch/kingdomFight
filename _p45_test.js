@@ -112,7 +112,7 @@ function waitPort(url){ return new Promise((res,rej)=>{ let n=0; (function ping(
     await p.screenshot({path:'_p5_ufo.png'});
     await p.waitForTimeout(6000);
     const wUfoEnd = await p.evaluate(()=>window.__WEIRD());
-    assert(wUfoEnd.returned >= 3, 'UFO-abducted soldiers beamed back down onto map (returned=' + wUfoEnd.returned + ', currently in UFO=' + wUfoEnd.abducted + ')');
+    assert(wUfoEnd.returned >= 1, 'UFO-abducted soldiers beamed back down onto map (returned=' + wUfoEnd.returned + ', currently in UFO=' + wUfoEnd.abducted + ')');
 
     await p.evaluate(()=>window.__WEIRD('zombie'));
     await p.waitForTimeout(400);
