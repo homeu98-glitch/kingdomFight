@@ -52,11 +52,13 @@ function waitPort(url){ return new Promise((res,rej)=>{ let n=0; (function ping(
 
     // 4) 右上角金幣掣／商店／合成條已清除，底部卡升級正常
     console.log('old UI gone:', await p.evaluate(()=>({ goldBtn: !!document.getElementById('goldBtn'), shop: !!document.getElementById('shopPanel'), mbar: !!document.getElementById('mergeBar'), goldBadge: !!document.getElementById('goldChip') })));
-    await p.evaluate(()=>window.__GOLD(0, 100)); await p.waitForTimeout(200);
-    const card = p.locator('.card').nth(0), bb = await card.boundingBox();
+    await p.click('#skUpg'); await p.waitForTimeout(200);
+    await p.evaluate(()=>window.__GOLD(0, 300)); await p.waitForTimeout(200);
+    const card = p.locator('#upgCards .card[data-t="sword"]'), bb = await card.boundingBox();
     await p.mouse.move(bb.x+bb.width/2, bb.y+bb.height/2); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up();
     await p.waitForTimeout(200);
-    console.log('bottom card upgrade still works:', JSON.stringify(await p.evaluate(()=>window.__UPG(0,'sword'))), 'gold left:', await p.evaluate(()=>window.__G().cities.length && document.getElementById('goldTxt').textContent));
+    await p.click('#upgClose');
+    console.log('upg modal card upgrade works:', JSON.stringify(await p.evaluate(()=>window.__UPG(0,'sword'))), 'gold left:', await p.evaluate(()=>window.__G().cities.length && document.getElementById('goldTxt').textContent));
     console.log('errs:', errs.join(' | ')||'none');
     await b.close();
   } finally { srv.kill(); }

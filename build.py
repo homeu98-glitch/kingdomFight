@@ -2,10 +2,12 @@
 # supabase-js UMD 以經典 script 內嵌（掛 window.supabase），
 # 同時輸出 index.html 同 src3d.html（單檔、file:// 可直開、無 CORS 問題）
 import json
+import datetime
 import pathlib
 
 d = pathlib.Path(__file__).parent
-tpl = (d / 'src3d.tpl').read_text(encoding='utf-8')
+build_id = datetime.datetime.now().strftime('%Y%m%d%H%M%S')
+tpl = (d / 'src3d.tpl').read_text(encoding='utf-8').replace('content="__BUILD_ID__"', 'content="' + build_id + '"')
 three = (d / 'vendor' / 'three.module.js').read_text(encoding='utf-8')
 src = json.dumps(three, ensure_ascii=False).replace('</', '<\\/')
 out = tpl.replace('//__THREE_MODULE__', src, 1)
@@ -23,6 +25,7 @@ assert '//__SUPA_UMD__' in tpl, 'supa placeholder missing in template'
 supa_raw = supa.replace('</', '<\\/')
 out = out.replace('//__SUPA_UMD__', supa_raw, 1)
 assert '__SUPA_UMD__' not in out and '!function(e,t)' in out[:200000], 'supa inline failed'
+assert 'content="__BUILD_ID__"' not in out, 'build id placeholder missing'
 
 for name in ('index.html', 'src3d.html'):
     (d / name).write_text(out, encoding='utf-8')
