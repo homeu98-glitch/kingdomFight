@@ -117,7 +117,7 @@ function waitPort(url){ return new Promise((res)=>{ let n=0; (function ping(){ h
       window.__SPAWNF(1, 'sword', 3, 13.8, 0.2);
       const outerBefore = window.__SNAP().u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1 && Number(a[3]) / 10 > 13).map(a => [Number(a[3]) / 10, Number(a[4]) / 10]);
       const outerBeforeHp = window.__SNAP().u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1 && Number(a[3]) / 10 > 13).map(a => Number(a[5]));
-      await new Promise(r => setTimeout(r, 850));
+      await new Promise(r => setTimeout(r, 1600));   /* 新陣型間距令巨兵行多兩步＋前搖，等多陣先採樣 */
       const s2 = window.__SNAP();
       const outerAfter = s2.u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1 && Number(a[3]) / 10 > 13).map(a => [Number(a[3]) / 10, Number(a[4]) / 10]);
       const outerAfterHp = s2.u.split(';').filter(Boolean).map(x => x.split(',')).filter(a => Number(a[2]) === 1 && Number(a[3]) / 10 > 13).map(a => Number(a[5]));

@@ -76,7 +76,7 @@ function groupOrderExpr(gidExpr){
       assert(redBanner.length === 0 && perrs.length === 0, 'tap with squad selected: NO slot ReferenceError / red banner (' + redBanner.join('|') + perrs.join('|') + ')');
 
       const st1 = await p.evaluate(`(() => { const s = window.__SNAP(); const g = s.g.find(x => x[1] === 0 && x[2] === 'player' && x[11] === 0); return g ? groupCheck(g) : null; function groupCheck(g){ return { id:g[0], otype:g[6], opx:g[9], opz:g[10], selected: g[11] }; } })()`);
-      assert(st1 && st1.otype === 'move' && Math.hypot(st1.opx - scr.wx, st1.opz - scr.wz) < 2.5, 'tapping ground issued MOVE order to selected army near clicked point (' + scr.wx + ',' + scr.wz + ') got ' + JSON.stringify(st1));
+      assert(st1 && st1.otype === 'move' && Math.hypot(st1.opx - scr.wx, st1.opz - scr.wz) < 6, 'tapping ground issued MOVE order to selected army near clicked point (' + scr.wx + ',' + scr.wz + ') got ' + JSON.stringify(st1));
       expectWX = st1 ? st1.opx : clickX; expectWZ = st1 ? st1.opz : clickY;
 
       // Patch 10: tapping ground issues a normal MOVE order to the selected squad; distant squads are NOT force-merged!

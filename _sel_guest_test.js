@@ -98,9 +98,12 @@ const assert = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fai
         return s.g.filter(g => ids.indexOf(g[0]) >= 0).map(g => ({ id: g[0], otype: g[6], opx: g[9], opz: g[10] }));
       }, draggedIds);
       const moves = snapAfter.filter(g => g.otype === 'move');
-      const samePt = draggedIds.length >= 2 && moves.length === draggedIds.length &&
-        Math.max(...moves.map(g => Math.abs(g.opx - moves[0].opx) + Math.abs(g.opz - moves[0].opz))) < 1.2;
-      assert(samePt, 'guest drag with multi-select sends whole army to one drop point (sel=' + draggedIds.length + ' ' + JSON.stringify(moves.slice(0, 4)) + ')');
+      /* 多選拖動：每隊都有移動指令，落點散開喺拖放點附近（唔會全部疊死同一點） */
+      let maxSpread = 0;
+      for (let i = 0; i < moves.length; i++) for (let j = i + 1; j < moves.length; j++)
+        maxSpread = Math.max(maxSpread, Math.hypot(moves[i].opx - moves[j].opx, moves[i].opz - moves[j].opz));
+      const allNear = moves.length === draggedIds.length && moves.every(g => Math.abs(g.opx) < 40 && Math.abs(g.opz) < 40) && maxSpread < 14;
+      assert(allNear, 'guest drag with multi-select orders every squad to the drop area, spread apart (sel=' + draggedIds.length + ' spread=' + maxSpread.toFixed(2) + ' ' + JSON.stringify(moves.slice(0, 4)) + ')');
 
       assert(errA.length === 0 && errB.length === 0, 'zero JS errors (' + errA.concat(errB).slice(0, 2).join(' | ') + ')');
       await B.screenshot({ path: '_sel_guest.png' });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="kfd-build" content="20270101234037">
+<meta name="kfd-build" content="20270102001542">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>王國大亂鬥 3D · 排兵陣型＋多人同步 v13</title>
 <style>
@@ -536,6 +536,16 @@
     padding:4px 11px;border-radius:999px;font-size:11px;font-weight:900;white-space:nowrap;
     pointer-events:none;opacity:0;transition:opacity .18s;max-width:88%;overflow:hidden;text-overflow:ellipsis;
   }
+  #summonHud{position:absolute;left:10px;bottom:96px;z-index:4;width:54px;height:54px;display:none;pointer-events:none;filter:drop-shadow(0 2px 7px rgba(170,90,255,.55))}
+  #summonHud.show{display:block}
+  #summonHud svg{width:54px;height:54px;transform:rotate(-90deg)}
+  #summonHud circle{fill:rgba(12,7,24,.66);stroke-width:5}
+  #summonHud .shBg{stroke:rgba(181,107,255,.26)}
+  #summonHud #shArc{stroke:#b56bff;stroke-linecap:round;transition:stroke-dashoffset .12s linear;filter:drop-shadow(0 0 4px #b56bff)}
+  #summonHud b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:900;color:#f3e4ff;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+  #summonHud.on #shArc{stroke:#e2acff}
+  #summonHud.on{animation:shPulse .9s ease-in-out infinite}
+  @keyframes shPulse{50%{transform:scale(1.08)}}
   #orderBar.show{opacity:1}
   #orderBar.atk{background:rgba(60,14,24,.90);border-color:#ff6b7a;color:#ffe3e6}
   #orderBar.dev{background:rgba(40,12,60,.92);border-color:#b56bff;color:#f1dcff}
@@ -735,6 +745,7 @@
       </div>
     </div>
     <div id="evoFlash"></div>
+    <div id="summonHud"><svg viewBox="0 0 48 48"><circle class="shBg" cx="24" cy="24" r="19"/><circle id="shArc" cx="24" cy="24" r="19"/></svg><b id="shTxt">0s</b></div>
     <div id="weirdBanner"></div>
     <div id="orderBar"></div>
   </main>
@@ -1091,6 +1102,9 @@ const Snd = (function(){
     lose: function(){ [420,340,260,180].forEach(function(f,i){ tone(f,f*0.9,0.2,'sawtooth',0.14,i*0.13); }); },
     taunt: function(){ tone(280, 620, 0.14, 'square', 0.14); },
     select: function(){ tone(740, 990, 0.05, 'triangle', 0.10); },
+    summonStart: function(){ [392, 523, 659].forEach(function(f, i){ tone(f, f * 1.02, 0.14, 'triangle', 0.15, i * 0.09); }); noise(0.3, 0.05, 800, 2); },
+    summonTick: function(p){ tone(560 + p * 460, 600 + p * 520, 0.08, 'triangle', 0.11); },
+    summonReady: function(){ [523, 659, 784, 1046].forEach(function(f, i){ tone(f, f, 0.15, 'triangle', 0.2, i * 0.07); }); noise(0.35, 0.08, 500, 1.5); },
     formSwitch: function(){ tone(500, 320, 0.10, 'sawtooth', 0.10); tone(320, 500, 0.10, 'sawtooth', 0.08, 0.09); },
     eliteReady: function(){ [784, 988, 1319].forEach(function(f, i){ tone(f, f, 0.10, 'triangle', 0.18, i * 0.07); }); },
     cityAlarm: function(){
@@ -2348,27 +2362,34 @@ function createMarchGroup(owner, typeKey, n, target, single){
   return createGroupFrom(cities[owner], counts, target, single ? typeKey : null);
 }
 
-/* ---- 玩家手動兵團 + 分兵／陣型 ---- */
+/* ---- 玩家手動兵團 + 排兵陣型 ---- */
+const FORM_GAP = 1.12;   /* 兵與兵之間嘅排位距離：要大過模型闊度，先睇得出陣型 */
 function formationOffset(i, form, total){
-  if (i === 0) return { x: 0, z: 0 };
+  const G = FORM_GAP;
   if (form === 'line'){
-    /* 整齊排列：方形矩陣，橫直對齊 */
-    const side = Math.max(2, Math.ceil(Math.sqrt(total || 9)));
+    /* 整齊排列：橫直對齊嘅方陣 */
+    const n = Math.max(total || 9, i + 1);
+    const side = Math.max(2, Math.ceil(Math.sqrt(n)));
     const row = Math.floor(i / side), col = i % side;
-    return { x: (col - (side - 1) / 2) * 0.52, z: (row - (side - 1) / 2) * 0.52 };
+    return { x: (col - (side - 1) / 2) * G, z: (row - (side - 1) / 2) * G };
   }
   if (form === 'circle'){
-    /* 圓形：由內到外一圈一圈排 */
-    let ring = 0, start = 1, cap = 6;
-    while (i >= start + cap){ start += cap; ring++; cap = 6 * (ring + 1); }
-    const within = i - start, ang = (within / cap) * Math.PI * 2 - Math.PI / 2;
-    const r = (ring + 1) * 0.54;
-    return { x: Math.cos(ang) * r, z: Math.sin(ang) * r };
+    /* 圓形：一圈一圈平均分佈（內圈最多 8 個，外面每圈按圓周加人；每圈有幾多就平均分幾多） */
+    const nn = Math.max(total || 9, i + 1);
+    let ring = 1, start = 0, cap = 8, rem = nn;
+    while (i >= start + cap){
+      start += cap; rem -= cap; ring++;
+      cap = Math.max(8, Math.round((Math.PI * 2 * ring * 1.58) / G));
+    }
+    const cnt = Math.max(1, Math.min(cap, rem));
+    const radius = ring * 1.58;
+    const within = i - start, ang = (within / cnt) * Math.PI * 2 - Math.PI / 2;
+    return { x: Math.cos(ang) * radius, z: Math.sin(ang) * radius };
   }
-  /* wedge：箭嘴形狀，前排窄、後排闊 */
+  /* wedge：箭嘴形狀，最前 1 隻、後面每排加 1 隻 */
   const row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2);
   const idx = i - (row * (row + 1)) / 2;
-  return { x: (idx - row / 2) * 0.52, z: -row * 0.52 };
+  return { x: (idx - row / 2) * G, z: -(row * G * 0.95) };
 }
 function applyFormation(g, form){
   if (!g || g.dead || g.kind !== 'player') return;
@@ -2955,7 +2976,7 @@ function playFx(f){
     hitShake = Math.max(hitShake, 0.4);
     ringFx(f.x, f.z, 0xb56bff, DEVIL_ZONE_R * 1.5, 0.9); ringFx(f.x, f.z, 0xff5b9e, 3.0, 0.6);
     sparkBurst(f.x, 5.2, f.z, 0xc77dff, 40);
-    try { Snd.boom(); } catch (err) {}
+    try { Snd.boom(); Snd.summonReady(); } catch (err) {}
     return;
   }
   if (f.kind === 'devilBoom'){
@@ -3624,7 +3645,7 @@ function updatePlayerEntity(dt, e){
   if (e.cd > 0) e.cd -= dt * (e.devil ? (DEVIL_ROF * dmM) : ((boost ? 1.3 : 1) * rageM / formCd * dmM));
   tickUnitAttack(e, dt);
   e.moving = 0;
-  if ((e.atk || 0) > 0) return;   /* 出手動作未完唔可以郁 */
+  if ((e.atk || 0) > 0 && !e.devil) return;   /* 出手動作未完唔可以郁（魔皇例外：佢要跟到玩家指令行軍） */
   const op = g.orderPoint || { x: g.x, z: g.z };
   const rp = rallyOf(g.owner);
 
@@ -4128,6 +4149,7 @@ function tryMove(e, nx, nz){
   for (let i = 0; i < _nb.length; i++){
     const o = _nb[i];
     if (o === e || !o.alive) continue;
+    if (e.group && o.group === e.group) continue;   /* 同隊兵唔硬性互擋：轉陣／排隊形唔會卡死，重疊由軟性推開處理 */
     const dx = nx - o.x, dz = nz - o.z;
     if (dx * dx + dz * dz < MOVE_MIN * MOVE_MIN) return false;
   }
@@ -4158,7 +4180,7 @@ function slideMove(e, nx, nz){
 
 /* 兵與兵之間互相推開，唔會疊埋一舊（每隻兵獨立 collider） */
 function separateEntities(){
-  const MIN = 0.5, MIN2 = MIN * MIN;
+  const MIN = 0.5, MIN2 = MIN * MIN;   /* 要細過近戰射程 0.54，否則打唔到人；企位距離由陣型 FORM_GAP 負責 */
   const n = entities.length;
   if (n < 2) return;
   /* 空間網格 O(N) 分離；兵多時自動減迭代，避免 O(N²) 卡死 */
@@ -4175,6 +4197,17 @@ function separateEntities(){
         for (let k = 0; k < arr.length; k++){
           const b = arr[k];
           if (b.gi <= a.gi || !b.alive || b.abducted || b.swirl) continue;
+          if (a.group && b.group === a.group){
+            /* 同隊兵：行軍／轉陣途中（未鎖敵、又未企到新陣位）唔互相推，否則轉陣會頂死卡住；
+               打緊仗或者已排好陣就照推開，唔會疊埋一舊 */
+            const gp = a.group;
+            if (gp.kind === 'player' && gp.order && gp.order.type === 'move' && !a.target && !b.target){
+              const op = gp.orderPoint || { x: gp.x, z: gp.z };
+              const ea = Math.hypot(a.x - (op.x + (a.offx || 0)), a.z - (op.z + (a.offz || 0)));
+              const eb = Math.hypot(b.x - (op.x + (b.offx || 0)), b.z - (op.z + (b.offz || 0)));
+              if (ea > 0.4 || eb > 0.4) continue;
+            }
+          }
           let dx = b.x - a.x, dz = b.z - a.z;
           const d2 = dx * dx + dz * dz;
           if (d2 >= MIN2) continue;
@@ -4611,7 +4644,7 @@ function spawnDevilKing(slot){
   ringFx(cx, cz, 0xb56bff, DEVIL_ZONE_R * 1.5, 0.9); ringFx(cx, cz, 0xff5b9e, 3.0, 0.6);
   sparkBurst(cx, 5.2, cz, 0xc77dff, 40);
   hitShake = 0.5;
-  try { Snd.boom(); Snd.eliteReady(); } catch (err) {}
+  try { Snd.boom(); Snd.summonReady(); Snd.eliteReady(); } catch (err) {}
   say('👑 <b>魔皇降臨</b>！' + (slot === mySlot ? '你可以指揮 60 秒' : escNm(realName(slot)) + ' 指揮 60 秒'));
   if (netRole === 'host') broadcastEv({ k: 'fx', f: { kind: 'devilSpawn', x: cx, z: cz, slot: slot } });
   if (slot === mySlot) selectSquad(g.id);
@@ -6664,14 +6697,53 @@ function applyWeirdSnap(we){
   }
 }
 
+let summonCueHolder = -1, summonCueSec = 0, summonCueStarts = 0, summonCueTicks = 0;
+function syncSummonUi(){
+  const hud = $('summonHud'); if (!hud) return;
+  const d = devilState;
+  const show = phase === 'play' && !d.done && !d.active && (d.holdT > 0.04 || d.holder >= 0);
+  hud.classList.toggle('show', !!show);
+  if (!show) return;
+  const frac = Math.max(0, Math.min(1, d.holdT / DEVIL_HOLD_NEED));
+  const arc = $('shArc');
+  const C = 2 * Math.PI * 19;
+  if (arc){
+    arc.style.strokeDasharray = C.toFixed(2);
+    arc.style.strokeDashoffset = (C * (1 - frac)).toFixed(2);
+  }
+  const tx = $('shTxt'); if (tx) tx.textContent = Math.floor(d.holdT) + 's';
+  hud.classList.toggle('on', d.holder >= 0 && d.holdT > 0.05);
+  hud.style.opacity = d.holder >= 0 ? '' : '.55';
+}
+/* 有人企入召喚圈：全場玩家都聽到提示聲，之後每秒升 key 跳一下 */
+function syncSummonCue(){
+  const d = devilState;
+  if (phase !== 'play' || d.done || d.active || d.holder < 0 || d.holdT < 0.05){
+    summonCueHolder = -1; summonCueSec = 0;
+    return;
+  }
+  const sec = Math.floor(d.holdT);
+  if (summonCueHolder !== d.holder){
+    summonCueHolder = d.holder; summonCueSec = sec; summonCueStarts++;
+    try { Snd.summonStart(); } catch (err) {}
+    return;
+  }
+  if (sec > summonCueSec){
+    summonCueSec = sec; summonCueTicks++;
+    try { Snd.summonTick(Math.min(1, d.holdT / DEVIL_HOLD_NEED)); } catch (err) {}
+  } else if (sec < summonCueSec - 1){
+    summonCueSec = sec;   /* 圈消退／重置，唔出聲 */
+  }
+}
+window.__SUMMONCUE = function(){ return { start: summonCueStarts, tick: summonCueTicks }; };
 function syncWeirdBanner(){
   const wb = $('weirdBanner'); if (!wb) return;
   updateOrderBar();
   if (devilZoneRing){
     const holdFrac = devilState.done ? 0 : Math.min(1, devilState.holdT / DEVIL_HOLD_NEED);
     const zc = devilState.holder >= 0 ? (HEX[devilState.holder] || 0xb56bff) : 0xb56bff;
-    devilZoneRing.material.opacity = (devilState.done ? 0.10 : 0.22 + holdFrac * 0.5) * (phase === 'play' ? 1 : 0.4);
-    devilZoneRing.material.color.setHex(zc);
+    devilZoneRing.material.opacity = (devilState.done ? 0.10 : 0.26 + holdFrac * 0.5) * (phase === 'play' ? 1 : 0.4);
+    devilZoneRing.material.color.setHex(0xb56bff);
     if (devilFill){
       devilFill.material.color.setHex(zc);
       devilFill.visible = phase === 'play' && holdFrac > 0.005;
@@ -7067,7 +7139,11 @@ function pickPlayerSquad(px, py){
       if (!e.alive) continue;
       const p = project(e.x, 0.45, e.z);
       const d = Math.hypot(p.x - px, p.y - py);
-      if (d < Math.max(22, 26 * cam.zoom * 0.5) && d < bd){ bd = d; best = g; }
+      if (e.devil){
+        /* 魔皇體型大：點佢周圍一大圈都優先揀中佢，唔會俾身邊嘅細兵搶咗 */
+        const dr = Math.max(64, 50 * cam.zoom);
+        if (d < dr && d * 0.3 < bd){ bd = d * 0.3; best = g; }
+      } else if (d < Math.max(22, 26 * cam.zoom * 0.5) && d < bd){ bd = d; best = g; }
       rad = Math.max(rad, Math.hypot(e.x - g.x, e.z - g.z) + 0.35);
     }
     const pc = project(g.x, 0.45, g.z), pr = project(g.x + rad, 0.45, g.z);
@@ -7860,11 +7936,21 @@ function runCmd(c, from){
     case 'orderMulti': {
       if (!cty || !cty.alive) return false;
       const ids = Array.isArray(c.gids) ? c.gids : [];
-      let ok = 0;
+      const gs = [];
       for (let i = 0; i < ids.length; i++){
         const g = findGroup(ids[i]);
-        if (g && !g.dead && g.kind === 'player' && g.owner === slot)
-          if (issueSquadOrder(g, c.x, c.z, c.explicit || null)) ok++;
+        if (g && !g.dead && g.kind === 'player' && g.owner === slot) gs.push(g);
+      }
+      const n = gs.length, cols = Math.max(1, Math.ceil(Math.sqrt(n))), rows = Math.max(1, Math.ceil(n / cols));
+      const sp = 5.4;   /* 各兵團分開落腳，唔會全部疊埋同一點互相推撞（卡卡） */
+      let ok = 0;
+      for (let i = 0; i < n; i++){
+        let tx = c.x, tz = c.z;
+        if (n > 1 && !c.explicit){
+          tx += ((i % cols) - (cols - 1) / 2) * sp;
+          tz += (Math.floor(i / cols) - (rows - 1) / 2) * sp;
+        }
+        if (issueSquadOrder(gs[i], tx, tz, c.explicit || null)) ok++;
       }
       return ok > 0;
     }
@@ -7978,6 +8064,7 @@ function applySnapshot(s){
   window.__snapStage = 'head';
   phase = s.p; elapsed = s.e || 0; timeLeft = s.tl || 0; endInfo = s.end || null;
   deathMatch = !!s.dm; syncDeathMatchUi();
+  const prevDevilActive = devilState.active;
   if (Array.isArray(s.dv)){
     devilState.done = !!s.dv[0]; devilState.owner = +s.dv[1] || -1;
     devilState.holdT = +s.dv[2] || 0; devilState.life = +s.dv[3] || 0;
@@ -8134,6 +8221,13 @@ function applySnapshot(s){
   }
   window.__snapStage = 'recount';
   for (let i = 0; i < groups.length; i++) recomputeCounts(groups[i]);
+  if (netRole === 'guest' && devilState.active && !prevDevilActive && devilState.owner === mySlot){
+    /* 自己召喚到魔皇：自動揀中佢，即刻可以指揮 */
+    for (let i = 0; i < entities.length; i++){
+      const de = entities[i];
+      if (de.alive && de.devil && de.group && de.group.owner === mySlot){ selectSquad(de.group.id); break; }
+    }
+  }
 
   if (s.p === 'play'){
     $('start').classList.add('hide'); $('count').classList.add('hide'); $('over').classList.add('hide');
@@ -8859,7 +8953,7 @@ window.__SETKILLS = function(slot, k){ pStatsOf(slot).kills = k; };
 window.__SETTIME = function(sec){ timeLeft = sec; };
 window.__HURT = function(faction, count){ let n = 0; for (let i = 0; i < entities.length; i++){ const e = entities[i]; if (e.alive && e.faction === faction){ e.hp = 0.1; e.troops = Math.max(1, e.troops || 1); killEntity(e, 0); n++; if (n >= (count || 1)) break; } } return n; };
 window.__DROPTEST = function(x, z){ dropOneCoin(x, z, 5); };
-window.__SPAWNF = function(faction, k, n, x, z){ const g = createPlayerSquad(x, z, false, faction, "rush"); for(let i=0;i<(n||4);i++) addSoldierToSquad(g, k||"sword", false); return g.id; };
+window.__SPAWNF = function(faction, k, n, x, z){ const g = createPlayerSquad(x, z, false, faction, "line"); for(let i=0;i<(n||4);i++) addSoldierToSquad(g, k||"sword", false); return g.id; };
 window.__RUNCMD_FROM = function(c, from){ return runCmd(c, from); };
 window.__DEADVIEW = function(){ return { deadClass: document.body.classList.contains('dead-view'), bar: $('deadOverlayBar').textContent, chipShown: $('sqChip').classList.contains('show'), grayFilter: getComputedStyle(cv).filter }; };
 window.__AIINFO = function(){
@@ -9095,6 +9189,7 @@ window.__TIERS = function(slot){
 window.__TROOPS = myTypeTroops;
 window.__GOLD = function(slot, n){ golds[slot] = n; };
 window.__DEVIL = function(){ return Object.assign({}, devilState); };
+window.__OFFS = function(gid){ const g = findGroup(gid); if (!g) return null; return { form: g.form, op: g.orderPoint, es: g.entities.filter(function(e){ return e.alive; }).map(function(e){ return { x: +e.x.toFixed(2), z: +e.z.toFixed(2), ox: +e.offx.toFixed(2), oz: +e.offz.toFixed(2), md: !!e.moveDone, gid: e.group ? e.group.id : -1, atk: +(e.atk || 0).toFixed(2), tgt: e.target ? e.target.eid : 0, stun: +(e.stunT || 0).toFixed(2), frz: +(e.frozen || 0).toFixed(2), mov: e.moving }; }) }; };
 window.__DEVILBOLTS = function(){ return devilBolts.length; };
 window.__DEVILFALL = function(){ return devilFall; };
 window.__SKYDARK = function(){ return { dark: +skyDark.toFixed(3), bg: scene.background.getHexString(), ov: ($('demonSky') || {}).style ? $('demonSky').style.opacity : '', fill: devilFill ? (devilFill.visible ? +devilFill.scale.x.toFixed(2) : 0) : -1 }; };
@@ -9188,7 +9283,7 @@ function loop(now){
     __PR.push({ total: __tot, gap: __lastFrame ? +(now - __lastFrame).toFixed(2) : 16.7 });
     __lastFrame = now;
     if (__PR.length > 120) __PR.shift();
-    if (now - __domLast >= 100){ __domLast = now; syncHud(); updateCards(); updatePill(); syncSuperUltBtn(); syncWeirdBanner(); updateInkOverlay(); }
+    if (now - __domLast >= 100){ __domLast = now; syncHud(); updateCards(); updatePill(); syncSuperUltBtn(); syncWeirdBanner(); syncSummonUi(); syncSummonCue(); updateInkOverlay(); }
     autoQuality(now);
   } catch (err){
     if (!window.__kfdErrShown){

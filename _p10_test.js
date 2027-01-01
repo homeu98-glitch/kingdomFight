@@ -122,9 +122,10 @@ function waitPort(url){ return new Promise((res)=>{ let n=0; (function ping(){ h
       'Devil King is a controllable player-squad entity (' + JSON.stringify(spawned.pos) + ')');
     assert(spawned.fall > 0, 'Demon King starts descending from the sky (' + spawned.fall + 's left)');
     await p.evaluate(() => { const pos = window.__DEVILPOS(); if (pos) window.__CMD({ c: 'order', gid: pos.gid, x: 0, z: 0 }); });
-    await p.waitForTimeout(1400);
+    await p.waitForFunction(() => window.__DEVILFALL() < 0.02, null, { timeout: 4000 });
+    await p.waitForTimeout(600);
     const sky = await p.evaluate(() => ({ s: window.__SKYDARK(), fall: window.__DEVILFALL() }));
-    assert(sky.fall < 0.08 && sky.s.dark > 0.45 && sky.s.bg !== '2ea8d4' && parseFloat(sky.s.ov) > 0.4,
+    assert(sky.fall < 0.02 && sky.s.dark > 0.45 && sky.s.bg !== '2ea8d4' && parseFloat(sky.s.ov) > 0.4,
       'Demon King landed and the whole sky turned dark (' + JSON.stringify(sky) + ')');
     const devilBar = await p.evaluate(() => window.__TARGETBAR());
     assert(devilBar.cls.indexOf('dev') >= 0 && devilBar.text.indexOf('魔皇') >= 0, 'bottom bar shows Demon King countdown: ' + devilBar.text);
