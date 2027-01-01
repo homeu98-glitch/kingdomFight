@@ -808,10 +808,16 @@ function M(x, y, z, rx, ry, rz, s){
   return new THREE.Matrix4().compose(new THREE.Vector3(x || 0, y || 0, z || 0), q, new THREE.Vector3(sc, sc, sc));
 }
 
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-/* 手機 DPR 3 用 2 倍渲染等於 4× 像素量，係發熱卡頓主因：手提壓到 1.25，桌面 1.75 */
 const IS_MOBILE = /Mobi|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 700;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 1.75));
+/* 流暢優先：手機／微信 WebView 關 MSAA（fill-rate 殺手）+ DPR 1.0，桌面保留抗鋸齒 */
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !IS_MOBILE, powerPreference: 'high-performance' });
+let QUALITY = 2; /* 2=標準 1=省電 0=極速； autoQuality 按實測幀時間自動降級 */
+function applyQuality(){
+  const cap = IS_MOBILE ? (QUALITY >= 2 ? 1.0 : QUALITY === 1 ? 0.9 : 0.78) : (QUALITY >= 2 ? 1.5 : 1.15);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  if (typeof resize === 'function') resize();
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.0 : 1.5));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfe9f9);
 scene.fog = new THREE.Fog(0xbfe9f9, 60, 170);
@@ -861,7 +867,7 @@ function applyCamera(){
 /* ================= 競技場地面（canvas 貼圖：棋盤草地 + 泥路 + 塔前廣場） ================= */
 let ARENA = 2 * R + 24;
 function makeArenaTexture(){
-  const S = 2048, c = document.createElement('canvas');
+  const S = IS_MOBILE ? 1024 : 2048, c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
   const P = S / ARENA;
@@ -873,7 +879,7 @@ function makeArenaTexture(){
       g.fillRect(i * ts, j * ts, ts, ts);
     }
   }
-  for (let k = 0; k < 900; k++){
+  for (let k = 0; k < (IS_MOBILE ? 380 : 900); k++){
     g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(25,80,25,0.07)';
     g.fillRect(Math.random() * S, Math.random() * S, 3 + Math.random() * 5, 2 + Math.random() * 3);
   }
@@ -907,7 +913,9 @@ function makeArenaTexture(){
     g.fillStyle = '#dab46d'; g.beginPath(); g.arc(px(pt[0]), px(pt[1]), rr * 0.88 * P, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#c9a55e'; g.beginPath(); g.arc(px(pt[0]), px(pt[1]), rr * 0.64 * P, 0, Math.PI * 2); g.fill();
   });
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = IS_MOBILE ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
 }
 
 function makeDecorGeo(){
@@ -1079,15 +1087,18 @@ function unitGeo(typeKey, hex){
 const clouds = [];
 (function(){
   const CMF = R / 10.2;                   /* 地圖放大倍數 */
-  const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false });
-  const sg = new THREE.SphereGeometry(1, 8, 6);
-  for (let i = 0; i < 9; i++){
+  /* 手機用不透明白雲：慳去透明排序 + 全屏 alpha blend（微信 WebView 最大 fill-rate 瓶頸） */
+  const cm = new THREE.MeshBasicMaterial({ color: IS_MOBILE ? 0xf7fcff : 0xffffff, transparent: !IS_MOBILE, opacity: IS_MOBILE ? 1 : 0.92, fog: false });
+  const sg = new THREE.SphereGeometry(1, IS_MOBILE ? 7 : 8, IS_MOBILE ? 5 : 6);
+  const parts = IS_MOBILE ? [[0,0,0,0.95],[0.82,0.08,0.05,0.68],[-0.78,0.04,-0.08,0.62]]
+                          : [[0,0,0,0.95],[0.82,0.08,0.05,0.68],[-0.78,0.04,-0.08,0.62],[0.3,-0.1,0.2,0.55]];
+  for (let i = 0; i < (IS_MOBILE ? 4 : 9); i++){
     const g = new THREE.Group();
-    [[0,0,0,0.95],[0.82,0.08,0.05,0.68],[-0.78,0.04,-0.08,0.62],[0.3,-0.1,0.2,0.55]].forEach(function(p){
+    parts.forEach(function(p){
       const m = new THREE.Mesh(sg, cm); m.position.set(p[0], p[1], p[2]); m.scale.setScalar(p[3]); g.add(m);
     });
     g.scale.setScalar(0.8 * CMF);
-    g.position.set((-14 + i * 3.6 + Math.random() * 2) * CMF, 7.2 + Math.random() * 1.4, (-14 + Math.random() * 28) * CMF);
+    g.position.set((-14 + i * (IS_MOBILE ? 9.3 : 3.6) + Math.random() * 2) * CMF, 7.2 + Math.random() * 1.4, (-14 + Math.random() * 28) * CMF);
     scene.add(g);
     clouds.push({ g: g, v: 0.05 + Math.random() * 0.05 });
   }
@@ -1284,8 +1295,10 @@ function makeEntity(typeKey, faction, troops, elite, giant){
   const T0 = T[typeKey];
   const geo = unitGeo(typeKey, hex);
   const mesh = new THREE.Group();
-  const ol = new THREE.Mesh(outlineGeo(typeKey), outlineMat);
-  mesh.add(ol); mesh.userData.outline = ol;
+  if (!IS_MOBILE){
+    const ol = new THREE.Mesh(outlineGeo(typeKey), outlineMat);
+    mesh.add(ol); mesh.userData.outline = ol;
+  }
   mesh.add(new THREE.Mesh(geo, unitMat));
   if (elite){
     const cr = new THREE.Mesh(crownMeshGeo, flatVC);
@@ -2647,9 +2660,7 @@ function update(dt, now){
   updateSkills(dt);
   hudAcc += dt;
   if (hudAcc >= 0.3){ hudAcc = 0; updateMergeBar(); if (aimSpell) updateAimPill(); }
-  syncHud();
-  updateCards();
-  updatePill();
+  /* HUD DOM 更新交俾 loop 以 10Hz 節流，唔好每幀寫 DOM */
 
   // 剩一國 → 即刻勝利結算
   let aliveN = 0, last = -1;
@@ -2662,10 +2673,10 @@ function update(dt, now){
 }
 
 /* ================= 視覺 ================= */
-let showOutlines = true;
+let showOutlines = !IS_MOBILE;
 function updateEntityVisuals(dt, now){
-  /* 手機大軍時收起黑邊（慳一半 draw call），兵少返就開返 */
-  if (IS_MOBILE){
+  /* 手機唔建立黑邊（makeEntity 已慳一半 draw call）；桌面大軍時先自動收起 */
+  if (!IS_MOBILE){
     const want = entities.length < 160;
     if (want !== showOutlines){
       showOutlines = want;
@@ -3235,15 +3246,21 @@ function useSkill(slot, k){
   if (slot === mySlot) Snd.go();
 }
 
+const __PR = [];
 function syncHud(){
   const me = cities[mySlot];
   if (!me) return;
   const tot = me.alive ? Math.floor(kingdomTotal(mySlot)) : 0;
   const el = $('myTroops');
   if (el.textContent !== String(tot)) el.textContent = String(tot);
-  $('prod').textContent = '+' + (RATE_SUM * myRate()).toFixed(1) + '/秒';
+  const s = __PR.slice(-30);
+  const ag = s.length ? s.reduce((a, b) => a + (b.gap || 16.7), 0) / s.length : 16.7;
+  const fps = Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, ag))));
+  const prod = '+' + (RATE_SUM * myRate()).toFixed(1) + '/秒 · ' + fps + 'fps';
+  const pe = $('prod'); if (pe.textContent !== prod) pe.textContent = prod;
   const t = Math.max(0, Math.ceil(timeLeft));
-  $('timer').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  const tt = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  const te = $('timer'); if (te.textContent !== tt) te.textContent = tt;
 }
 function updateCards(){
   const alive = cities[mySlot] ? cities[mySlot].alive : false;
@@ -4180,15 +4197,15 @@ const Net = (function(){
     roomBeat = now;
     send({ t: 'room', n: chosenPlayers, p: phase, s: buildSnapshot(), names: lobbyNamesArr(), cd: Math.ceil(lobbyT) });
   }
-  function connectSupa(){
+  let lastRetry = performance.now();
+  function connectSupa(reconnect){
     if (!window.supabase){ setStat('⚠ Supabase SDK 未載入'); return false; }
     mode = 'supa';
     if (ws){ try { ws.close(); } catch (e) {} ws = null; }
     if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
     if (!sb) sb = window.supabase.createClient(SBCFG.url, SBCFG.key, { realtime: { params: { eventsPerSecond: 20 } } });
-    setStat('連接 Supabase 房 ' + roomCode + '…');
-    myTs = Date.now();
-    netRole = 'offline'; mySlot = -1; humanSlots = {};
+    setStat(reconnect ? '⚠ 連線中斷，正在自動重連…' : '連接 Supabase 房 ' + roomCode + '…');
+    if (!reconnect){ myTs = Date.now(); netRole = 'offline'; mySlot = -1; humanSlots = {}; }
     chan = sb.channel('kfd_' + roomCode, { config: { broadcast: { self: false }, presence: { key: myCid } } });
     /* 診斷：追蹤邊個代碼離開頻道 */
     window.__kfdTrace = window.__kfdTrace || [];
@@ -4214,10 +4231,10 @@ const Net = (function(){
       });
     return true;
   }
-  function connect(room){
+  function connect(room, reconnect){
     roomCode = String(room || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (!roomCode){ setStat('請輸入房號'); return; }
-    if (loadSBCFG()){ connectSupa(); return; }
+    if (loadSBCFG()){ connectSupa(!!reconnect); return; }
     /* ---- fallback：本機／relay WebSocket ---- */
     mode = 'ws';
     if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
@@ -4325,16 +4342,20 @@ const Net = (function(){
     tick: function(now){
     lobbyTick(now); autoTick(now);
     if (autoOn && phase !== 'ready') stopAuto();
+    /* 真機 5G 偶爾斷 WebSocket：4 秒後自動重連並保留原本 slot／身份 */
+    if (mode === 'supa' && roomCode && chan && chan.state !== 'joined' && now - lastRetry > 4000){
+      lastRetry = now; connect(roomCode, true);
+    }
     if (mode === 'supa'){
       if (netRole === 'host' && (phase === 'play' || phase === 'count')){
         /* 流量優化：兵越多快照越大，自動降低頻率（guest 有插值補位） */
-        const iv = entities.length > 400 ? 700 : entities.length > 180 ? 480 : entities.length > 80 ? 320 : 220;
+        const iv = entities.length > 350 ? 850 : entities.length > 150 ? 560 : entities.length > 50 ? 360 : 240;
         if (now - beat > iv){ beat = now; send({ t: 'state', s: buildSnapshot(), n: chosenPlayers }); }
       }
       return;
     }
     if (netRole === 'host' && phase === 'play'){
-      const iv = entities.length > 400 ? 420 : entities.length > 180 ? 280 : entities.length > 80 ? 170 : 100;
+      const iv = entities.length > 350 ? 520 : entities.length > 150 ? 340 : entities.length > 50 ? 220 : 120;
       if (now - beat > iv){ beat = now; send({ t: 'state', s: buildSnapshot() }); }
     }
   }};
@@ -4448,13 +4469,44 @@ if (WARM > 0){
     updateVisuals(1 / 60, i * 16.7);
   }
 }
+let __p0 = 0;
+function __pmark(k){
+  const t = performance.now();
+  if (__p0){ const last = __PR[__PR.length - 1]; if (last) last[k] = +(t - __p0).toFixed(2); }
+  __p0 = t;
+}
+window.__PERF = function(){
+  const s = __PR.slice(-90);
+  function avg(k){ return +(s.reduce((a, b) => a + (b[k] || 0), 0) / Math.max(1, s.length)).toFixed(2); }
+  const ri = renderer.info.render;
+  return { frames: s.length, update: avg('update'), net: avg('net'), vis: avg('vis'),
+    render: avg('render'), total: avg('total'), calls: ri.calls, tris: ri.triangles,
+    lines: ri.lines, dpr: renderer.getPixelRatio(), quality: QUALITY, units: entities.length };
+};
+let __domLast = 0, __qLast = 0, __qGood = 0, __lastFrame = 0;
+function autoQuality(now){
+  if (!IS_MOBILE || now - __qLast < 2500 || __PR.length < 40) return;
+  __qLast = now;
+  const s = __PR.slice(-40);
+  const af = s.reduce((a, b) => a + (b.gap || 16.7), 0) / s.length;
+  if (af > 27 && QUALITY > 0){
+    QUALITY--; applyQuality();
+    if (QUALITY === 0){ pathMesh.visible = false; for (let i = 0; i < clouds.length; i++) clouds[i].g.visible = false; }
+    say('⚡ 已自動切換流暢模式（保持順暢）'); __qGood = 0;
+  } else if (af < 18 && QUALITY < 2){
+    __qGood += 2500;
+    if (__qGood >= 12000){ QUALITY++; applyQuality(); if (QUALITY > 0){ pathMesh.visible = true; for (let i = 0; i < clouds.length; i++) clouds[i].g.visible = true; } __qGood = 0; }
+  } else __qGood = 0;
+}
 function loop(now){
   requestAnimationFrame(loop);
   try {
+    const __t0 = performance.now();
     window.__curStage = 'count';
     if (!lastT) lastT = now;
     const dt = Math.min((now - lastT) / 1000, 0.05);
     lastT = now;
+    __pmark('gap');
     if (phase === 'count' && netRole !== 'guest') tickCountdown(dt);
     window.__curStage = 'hold';
     if (hold){
@@ -4474,7 +4526,9 @@ function loop(now){
       window.__curStage = 'updateCards'; updateCards();
       window.__curStage = 'updatePill'; updatePill();
     }
+    __pmark('update');
     window.__curStage = 'netTick'; Net.tick(now);
+    __pmark('net');
     window.__curStage = 'updateVisuals'; updateVisuals(dt, now);
     window.__curStage = 'applyCamera'; applyCamera();
     if (hitShake > 0){
@@ -4482,7 +4536,15 @@ function loop(now){
       camera.position.x += (Math.random() - 0.5) * hitShake;
       camera.position.y += (Math.random() - 0.5) * hitShake * 0.6;
     }
+    __pmark('vis');
     renderer.render(scene, camera);
+    __pmark('render');
+    const __tot = +(performance.now() - __t0).toFixed(2);
+    __PR.push({ total: __tot, gap: __lastFrame ? +(now - __lastFrame).toFixed(2) : 16.7 });
+    __lastFrame = now;
+    if (__PR.length > 120) __PR.shift();
+    if (now - __domLast >= 100){ __domLast = now; syncHud(); updateCards(); updatePill(); }
+    autoQuality(now);
   } catch (err){
     if (!window.__kfdErrShown){
       window.__kfdErrShown = true;
