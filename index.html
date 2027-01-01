@@ -1299,11 +1299,9 @@ function spawnEntities(g, cx, cz, spread, elite){
     for (let i = 0; i < n; i++){
       const e = makeEntity(k, g.owner, each, elite);
       e.group = g;
-      const a = idx * 2.4 + 0.7;
-      const r = spread + Math.sqrt(idx) * 0.14;
-      e.x = cx + Math.cos(a) * r; e.z = cz + Math.sin(a) * r;
-      e.offx = Math.cos(a) * (0.08 + Math.sqrt(idx) * 0.1);
-      e.offz = Math.sin(a) * (0.08 + Math.sqrt(idx) * 0.1);
+      const off = formationOffset(idx, 'rush', 99);
+      e.x = cx + off.x; e.z = cz + off.z;
+      e.offx = off.x; e.offz = off.z;
       e.mesh.position.set(e.x, GROUND, e.z);
       g.entities.push(e);
       idx++;
@@ -1814,9 +1812,9 @@ function spawnOne(owner, typeKey, target, elite){
   if (g){
     const e = makeEntity(typeKey, owner, 1, false);
     e.group = g;
-    const a = Math.random() * 6.28, r = 0.14 + Math.random() * 0.2;
-    e.x = home.x + Math.cos(a) * r; e.z = home.z + Math.sin(a) * r;
-    e.offx = Math.cos(a) * (0.08 + Math.random() * 0.12); e.offz = Math.sin(a) * (0.08 + Math.random() * 0.12);
+    const off = formationOffset(g.entities.length, 'rush', 99);
+    e.x = home.x + off.x; e.z = home.z + off.z;
+    e.offx = off.x; e.offz = off.z;
     e.mesh.position.set(e.x, GROUND, e.z);
     g.entities.push(e);
     g.arrived = false;
@@ -1959,7 +1957,7 @@ function slideMove(e, nx, nz){
 
 /* 兵與兵之間互相推開，唔會疊埋一舊（每隻兵獨立 collider） */
 function separateEntities(){
-  const MIN = 0.46, MIN2 = MIN * MIN, ITER = 3;
+  const MIN = 0.5, MIN2 = MIN * MIN, ITER = 3;
   const n = entities.length;
   for (let it = 0; it < ITER; it++){
     for (let i = 0; i < n; i++){
