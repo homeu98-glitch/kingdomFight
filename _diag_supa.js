@@ -54,20 +54,23 @@ function waitPort(url, tries){
     gA = await A.evaluate(() => window.__G()); gB = await B.evaluate(() => window.__G());
     console.log('after start:', JSON.stringify({ A: { phase: gA.phase, slot: gA.mySlot }, B: { phase: gB.phase, slot: gB.mySlot, yaw: gB.camYaw } }));
 
-    // 兩端各自出兵，檢查指令歸屬
-    await B.evaluate(() => { for (let i = 0; i < 12; i++) window.__NETCMD({ c: 'spawn', k: 'sword' }); });
-    await A.evaluate(() => { for (let i = 0; i < 8; i++) window.__NETCMD({ c: 'spawn', k: 'arch' }); });
-    await A.waitForTimeout(1200);
+    // guest 真實連發 12 次（每次間隔 850ms，驗證 0.8s 全局節奏 + 指令歸屬）
+    await A.evaluate(() => { for (let i = 0; i < 8; i++) window.__CMD({ c: 'spawn', k: 'arch' }); });
+    for (let i = 0; i < 12; i++){
+      await B.evaluate(() => window.__NETCMD({ c: 'spawn', k: 'sword' }));
+      await B.waitForTimeout(850);
+    }
+    await A.waitForTimeout(600);
     const cnt = await A.evaluate(() => window.__FACTIONS());
     console.log('host faction unit counts:', JSON.stringify(cnt), '| expect B slot', gB.mySlot, '>=12, A slot', gA.mySlot, '>=8');
 
-    // guest 先補兵至 20+ 再施法：應就地爆發（fx kind === fireBurst）
-    await B.evaluate(() => { for (let i = 0; i < 12; i++) window.__NETCMD({ c: 'spawn', k: 'sword' }); });
-    await B.waitForTimeout(400);
+    // guest 真指令施法：1.2 秒預警 -> 就地爆發
     await B.evaluate(() => window.__NETCMD({ c: 'spell', k: 'fire', x: 3, z: -3 }));
-    await A.waitForTimeout(200);
-    const fxInfo = await A.evaluate(() => window.__FX().map(f => ({ kind: f.kind, sx: f.sx, sz: f.sz, tx: f.tx, tz: f.tz })));
-    console.log('fire fx on host:', JSON.stringify(fxInfo));
+    await A.waitForTimeout(400);
+    const fxCast = await A.evaluate(() => window.__FX().map(f => ({ kind: f.kind, r: f.r })));
+    await A.waitForTimeout(1400);
+    const fxImpact = await A.evaluate(() => window.__FX().map(f => f.kind));
+    console.log('spell fx cast:', JSON.stringify(fxCast), '| after 1.2s:', JSON.stringify(fxImpact));
 
     // 斷線掣
     await B.click('#netLeaveBtn');
