@@ -3256,7 +3256,9 @@ function syncHud(){
   const s = __PR.slice(-30);
   const ag = s.length ? s.reduce((a, b) => a + (b.gap || 16.7), 0) / s.length : 16.7;
   const fps = Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, ag))));
-  const prod = '+' + (RATE_SUM * myRate()).toFixed(1) + '/秒 · ' + fps + 'fps';
+  const nq = Net.__q();
+  const link = nq.p2p ? '⚡P2P' : (netRole === 'offline' ? '單機' : '☁SERVER');
+  const prod = '+' + (RATE_SUM * myRate()).toFixed(1) + '/秒 · ' + fps + 'fps · ' + link + (nq.rtt ? ' ' + nq.rtt + 'ms' : '');
   const pe = $('prod'); if (pe.textContent !== prod) pe.textContent = prod;
   const t = Math.max(0, Math.ceil(timeLeft));
   const tt = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
@@ -4039,8 +4041,90 @@ const Net = (function(){
     SBCFG.url = u; SBCFG.key = k;
     return !!(u && k);
   }
+  const __NS = { s: 0, sb: 0, r: 0, rb: 0, t0: 0, rtt: 0, pingT: 0, syncN: 0, p2p: 0 };
+  /* ================= WebRTC DataChannel P2P 星形直連（Supabase 只做信令／presence／後備） ================= */
+  const pcs = {}, dcs = {}, iceQ = {};
+  const RTC_CONF = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  function sig(o){ o.from = myCid; if (chan && chan.state === 'joined') chan.send({ type: 'broadcast', event: 'msg', payload: o }); }
+  function rtcCount(){ let n = 0; for (const k in dcs) if (dcs[k] && dcs[k].readyState === 'open') n++; return n; }
+  function rtcClose(cid){
+    if (cid){
+      try { if (dcs[cid]) dcs[cid].close(); } catch (e) {}
+      try { if (pcs[cid]) pcs[cid].close(); } catch (e) {}
+      delete dcs[cid]; delete pcs[cid]; delete iceQ[cid];
+    } else {
+      for (const k in pcs) rtcClose(k);
+    }
+    __NS.p2p = rtcCount();
+  }
+  function rtcBind(ch, cid){
+    dcs[cid] = ch;
+    ch.onopen = function(){ __NS.p2p = rtcCount(); updateNetTag(); updateLobby(); };
+    ch.onclose = ch.onerror = function(){ delete dcs[cid]; __NS.p2p = rtcCount(); };
+    ch.onmessage = function(e){ try { onMsg(JSON.parse(e.data)); } catch (err) {} };
+  }
+  function rtcStart(isHost, cid, remoteSDP){
+    if (!window.RTCPeerConnection || !cid || cid === myCid || !chan || chan.state !== 'joined') return;
+    if (pcs[cid]) return;
+    try { pcs[cid] = new RTCPeerConnection(RTC_CONF); } catch (e){ return; }
+    const pc = pcs[cid]; iceQ[cid] = [];
+    pc.onicecandidate = function(e){ if (e.candidate && chan && chan.state === 'joined') sig({ t: 'rtc', k: 'ice', c: e.candidate.toJSON(), to: cid }); };
+    pc.ondatachannel = function(e){ rtcBind(e.channel, cid); };
+    if (isHost){
+      rtcBind(pc.createDataChannel('kfd', { ordered: true }), cid);
+      pc.createOffer().then(function(o){ return pc.setLocalDescription(o); })
+        .then(function(){ sig({ t: 'rtc', k: 'offer', s: pc.localDescription.toJSON(), to: cid }); })
+        .catch(function(){ rtcClose(cid); });
+    } else if (remoteSDP){
+      pc.setRemoteDescription(remoteSDP).then(function(){ return pc.createAnswer(); })
+        .then(function(a){ return pc.setLocalDescription(a); })
+        .then(function(){ sig({ t: 'rtc', k: 'answer', s: pc.localDescription.toJSON(), to: cid }); flushIce(cid); })
+        .catch(function(){ rtcClose(cid); });
+    }
+  }
+  function flushIce(cid){
+    const pc = pcs[cid], q = iceQ[cid]; if (!pc || !q) return;
+    while (q.length){ const c = q.shift(); if (pc.signalingState !== 'closed') pc.addIceCandidate(c).catch(function(){}); }
+  }
+  function rtcSig(m){
+    if (!chan || chan.state !== 'joined' || m.from === myCid || (m.to && m.to !== myCid)) return;
+    const cid = m.from, pc = pcs[cid];
+    if (m.k === 'offer'){
+      rtcClose(cid); rtcStart(false, cid, m.s);
+    } else if (m.k === 'answer'){
+      if (!pc) return;
+      pc.setRemoteDescription(m.s).then(function(){ flushIce(cid); }).catch(function(){ rtcClose(cid); });
+    } else if (m.k === 'ice'){
+      if (!pc) return;
+      if (pc.remoteDescription) pc.addIceCandidate(m.c).catch(function(){});
+      else if (iceQ[cid]) iceQ[cid].push(m.c);
+    }
+  }
+  function rtcSyncPeers(){
+    if (netRole !== 'host') return;
+    for (const cid in pcs) if (slotOwners && !Object.values(slotOwners).includes(cid)) rtcClose(cid);
+    if (!slotOwners) return;
+    for (const s in slotOwners){ const cid = slotOwners[s]; if (cid && cid !== myCid) rtcStart(true, cid); }
+  }
   function send(o){
+    try { const b = JSON.stringify(o).length; __NS.s++; __NS.sb += b; } catch (e) {}
     if (mode === 'supa'){
+      /* P2P 已連嘅 peer 直連送，唔再兜 Supabase 伺服器 */
+      const str = JSON.stringify(o);
+      let sent = 0;
+      for (const cid in dcs){
+        if (dcs[cid] && dcs[cid].readyState === 'open'){
+          try { dcs[cid].send(str); sent++; } catch (e){ delete dcs[cid]; }
+        }
+      }
+      if (sent){
+        /* 有 guest 未連通 P2P 時，host 同時補發 Supabase broadcast，確保所有人收得到 */
+        if (netRole === 'host' && slotOwners && chan && chan.state === 'joined'){
+          let peers = 0; for (const s in slotOwners) if (slotOwners[s] && slotOwners[s] !== myCid) peers++;
+          if (sent < peers) chan.send({ type: 'broadcast', event: 'msg', payload: o });
+        }
+        return;
+      }
       if (chan && chan.state === 'joined') chan.send({ type: 'broadcast', event: 'msg', payload: o });
     } else if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
   }
@@ -4054,6 +4138,10 @@ const Net = (function(){
     if (lobbyT <= 0){ lobbyT = 0; netCmd({ c: 'start' }); }
   }
   function onMsg(m){
+    try { __NS.r++; __NS.rb += JSON.stringify(m).length; } catch (e) {}
+    if (m.t === 'rtc'){ rtcSig(m); return; }
+    if (m.t === 'ping' && netRole === 'host'){ send({ t: 'pong', id: m.id }); return; }
+    if (m.t === 'pong'){ __NS.rtt = Date.now() - __NS.pingT; return; }
     if (m.t === 'welcome'){
       mySlot = m.slot;
       setCamYaw();
@@ -4121,6 +4209,7 @@ const Net = (function(){
   }
   /* ---- Supabase Realtime：presence 房主選舉＋slot 分配 ---- */
   function supaSync(){
+    __NS.syncN++;
     if (!chan || !myTs) return;
     const st = chan.presenceState();
     const peers = [];
@@ -4161,6 +4250,8 @@ const Net = (function(){
     /* Supa 模式 guest 冇 welcome→init：cities 未建立前唔可以掂遊戲狀態 */
     if (!cities.length){ syncPicks(); init(); }
     for (const s in humanSlots) if (cities[+s]) cities[+s].rate = PLAYER_RATE;
+    if (prevRole !== netRole) rtcClose();
+    if (netRole === 'host') rtcSyncPeers();
     if (netRole === 'host'){
       const humans = Object.keys(humanSlots).length;
       const newN = pickN(humans);
@@ -4327,7 +4418,7 @@ const Net = (function(){
   }
   function netLeave(){
     const wasOn = netRole !== 'offline';
-    stopAuto();
+    stopAuto(); rtcClose();
     if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
     if (ws){ try { ws.close(); } catch (e) {} ws = null; }
     netRole = 'offline'; mySlot = -1; humanSlots = {}; lobbyT = 0;
@@ -4338,9 +4429,21 @@ const Net = (function(){
   }
   return { send: send, connect: connect, onMsg: onMsg, startAuto: startAuto, leave: netLeave, cid: function(){ return myCid; },
     SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY,
-    __dbg: function(){ return { mode: mode, room: roomCode, chan: chan ? chan.state : null, presence: chan ? chan.presenceState() : null }; },
+    __q: function(){ return { p2p: rtcCount(), rtt: __NS.rtt }; },
+    __dbg: function(){
+      const t = Math.max(1, (performance.now() - (__NS.t0 || performance.now())) / 1000);
+      return { mode: mode, room: roomCode, chan: chan ? chan.state : null,
+        presence: chan ? chan.presenceState() : null,
+        ns: { sendPerSec: +( __NS.s / t).toFixed(1), recvPerSec: +(__NS.r / t).toFixed(1),
+              sendKBps: +(__NS.sb / t / 1024).toFixed(1), recvKBps: +(__NS.rb / t / 1024).toFixed(1),
+              rtt: __NS.rtt, syncN: __NS.syncN, p2p: rtcCount() } };
+    },
     tick: function(now){
     lobbyTick(now); autoTick(now);
+    if (!__NS.t0) __NS.t0 = now;
+    if (mode === 'supa' && netRole === 'guest' && chan && chan.state === 'joined' && now - (__NS.pingPerf || 0) > 2000){
+      __NS.pingPerf = now; __NS.pingT = Date.now(); send({ t: 'ping', id: __NS.pingT });
+    }
     if (autoOn && phase !== 'ready') stopAuto();
     /* 真機 5G 偶爾斷 WebSocket：4 秒後自動重連並保留原本 slot／身份 */
     if (mode === 'supa' && roomCode && chan && chan.state !== 'joined' && now - lastRetry > 4000){
@@ -4349,7 +4452,9 @@ const Net = (function(){
     if (mode === 'supa'){
       if (netRole === 'host' && (phase === 'play' || phase === 'count')){
         /* 流量優化：兵越多快照越大，自動降低頻率（guest 有插值補位） */
-        const iv = entities.length > 350 ? 850 : entities.length > 150 ? 560 : entities.length > 50 ? 360 : 240;
+        /* P2P 直連幾乎零成本：快照加密到 80ms，guest 跟手度大幅提升；未直連先回落 Supabase 節流 */
+        const iv = rtcCount() ? (entities.length > 400 ? 140 : 80)
+          : (entities.length > 350 ? 850 : entities.length > 150 ? 560 : entities.length > 50 ? 360 : 240);
         if (now - beat > iv){ beat = now; send({ t: 'state', s: buildSnapshot(), n: chosenPlayers }); }
       }
       return;
