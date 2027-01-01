@@ -513,7 +513,7 @@ const HEX   = [0xff5b6e,0x4dabf7,0xffd43b,0x69db7c,0xda77f2,0x38d9a9,0xff922b,0x
 const CSS   = ['#ff5b6e','#4dabf7','#ffd43b','#69db7c','#da77f2','#38d9a9','#ff922b','#74c0fc','#f783ac','#a9e34b'];
 const GRAY  = 0x9aa7bb;
 
-const DIST = 2.0;                       // 距離加倍：俾空間手動拉兵團
+const DIST = 6.0;                       // 城距 ×3：拉開城市距離，行軍先有操作空間
 let N = 10, R = 10.20, FIT_HALF_W = 12.50, LAY = [], NLAY = [], SC = DIST;
 function buildLayout(n){
   N = n;
@@ -537,7 +537,7 @@ buildLayout(10);
 /* 易贏節奏：玩家產兵快、攻城痛、守軍出得少；AI 稍慢 */
 const ROUND = 180, SPEEDM = 2.15;
 const GROUND = 0.02, DETECT = 2.6, DETECT_PLAYER = 2.30, COUNTER = 1.5, SQUAD = 5, MAXENT = 8, US = 1.85;
-const MAX_PLAYER_UNITS = 28;             // 有控兵之後唔需要咁多兵
+/* 兵數無上限：玩法改咗，按住卡 0.1 秒連發出兵 */
 const HP_KINGDOM = 50, HP_NEUTRAL = 22, SALLY_MAX = 6, CITY_DMG = 0.72, HP_REGEN = 0.6;
 const PLAYER_RATE = 1.10, AI_RATE = 1.02, NEUT_RATE = 0.55;
 const FORMS = [
@@ -557,7 +557,7 @@ const TYPEKEYS = ['sword','arch','pike'];
 
 /* ================= 聲音（WebAudio 合成） ================= */
 const Snd = (function(){
-  let ac = null, master = null, muted = false, noiseBuf = null, lastHit = 0;
+  let ac = null, master = null, muted = false, noiseBuf = null, lastHit = 0, lastCard = 0, lastAlarm = 0;
   function ensure(){
     if (!ac){
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -605,6 +605,9 @@ const Snd = (function(){
     tick: function(){ tone(720, 720, 0.09, 'square', 0.12); },
     go: function(){ tone(520, 780, 0.12, 'triangle', 0.2); tone(780, 1040, 0.2, 'triangle', 0.2, 0.1); },
     card: function(t){
+      const nw = performance.now();
+      if (nw - lastCard < 90){ lastCard = nw; tone(620 + Math.random() * 240, 920, 0.04, 'triangle', 0.07); return; } /* 連發時輕聲短滴，避免轟耳 */
+      lastCard = nw;
       if (t === 'sword'){ tone(520, 760, 0.09, 'triangle', 0.16); noise(0.07, 0.1, 2200, 3); }
       else if (t === 'arch'){ tone(880, 420, 0.1, 'triangle', 0.14); noise(0.06, 0.08, 3200, 4); }
       else { tone(180, 120, 0.14, 'sine', 0.22); noise(0.08, 0.1, 900, 2); }
@@ -623,7 +626,18 @@ const Snd = (function(){
     capture: function(){ tone(523,523,0.12,'triangle',0.2,0); tone(659,659,0.12,'triangle',0.2,0.1); tone(784,784,0.2,'triangle',0.22,0.2); },
     win: function(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.18,'triangle',0.22,i*0.11); }); },
     lose: function(){ [420,340,260,180].forEach(function(f,i){ tone(f,f*0.9,0.2,'sawtooth',0.14,i*0.13); }); },
-    taunt: function(){ tone(280, 620, 0.14, 'square', 0.14); }
+    taunt: function(){ tone(280, 620, 0.14, 'square', 0.14); },
+    select: function(){ tone(740, 990, 0.05, 'triangle', 0.10); },
+    formSwitch: function(){ tone(500, 320, 0.10, 'sawtooth', 0.10); tone(320, 500, 0.10, 'sawtooth', 0.08, 0.09); },
+    eliteReady: function(){ [784, 988, 1319].forEach(function(f, i){ tone(f, f, 0.10, 'triangle', 0.18, i * 0.07); }); },
+    cityAlarm: function(){
+      const nw = performance.now();
+      if (nw - lastAlarm < 2500) return;
+      lastAlarm = nw;
+      tone(430, 300, 0.28, 'sawtooth', 0.15); tone(300, 430, 0.28, 'sawtooth', 0.13, 0.26);
+    },
+    cityFall: function(){ tone(160, 40, 0.6, 'sine', 0.4); noise(0.5, 0.25, 300, 1); tone(220, 110, 0.5, 'sawtooth', 0.2, 0.1); },
+    rally: function(){ tone(392, 392, 0.12, 'triangle', 0.18); tone(523, 523, 0.16, 'triangle', 0.18, 0.11); tone(659, 659, 0.22, 'triangle', 0.18, 0.24); }
   };
 })();
 
@@ -1241,7 +1255,7 @@ function killEntity(e, byFaction){
       if (el.charge >= ELITE_MAX){
         el.charge = 0; el.ready = true;
         if (byFaction === mySlot){
-          Snd.capture();
+          Snd.eliteReady();
           say('⚡ <b>精英充能完成</b>：下一張卡出皇冠精英！');
         }
       }
@@ -1416,18 +1430,9 @@ function homeSquad(slot){
   }
   return null;
 }
-function playerEntityCount(slot){
-  let n = 0;
-  for (let i = 0; i < entities.length; i++) if (entities[i].alive && entities[i].faction === slot) n++;
-  return n;
-}
 function spawnPlayerSoldier(slot, typeKey, elite){
   const me = cities[slot];
   if (!me || !me.alive) return false;
-  if (playerEntityCount(slot) >= MAX_PLAYER_UNITS){
-    if (slot === mySlot) Snd.deny();
-    return false;
-  }
   const rp = rallyOf(slot);
   let g = homeSquad(slot);
   if (g && (Math.hypot(g.x - rp.x, g.z - rp.z) > 2.6 || g.sel === slot ||
@@ -1547,7 +1552,7 @@ function gatherPlayerEntities(list, dest, isHome, form){
     dest = { x: sx / alive.length, z: sz / alive.length };
   }
   const g = mergePlayerEntities(alive, dest, isHome, form);
-  Snd.click();
+  Snd.select();
   return g;
 }
 function allMyEntities(slot){
@@ -2137,6 +2142,7 @@ function attackCity(e, city){
   dmgPop(city.x, city.z, dmg, '#ff9f43');
   hitShake = Math.min(0.30, hitShake + 0.14);
   Snd.hit();
+  if (city.owner === mySlot) Snd.cityAlarm();
   if (city.hp <= 0 && e.group && !e.group.dead){
     city.hp = 0;
     captureCity(city, e.group);
@@ -2217,7 +2223,7 @@ function captureCity(city, winner){
       }
     }
     popAtIdx(city.id, '☠ 亡國', '#ff9aa2');
-    Snd.capture();
+    Snd.cityFall();
     say('<b style="color:' + CSS[winner.owner] + '">' + dispName(winner.owner) + '</b> 滅咗 <b style="color:' + CSS[victim] + '">' + dispName(victim) + '</b> 嘅國！');
     if (victim === mySlot) endGame('dead', winner.owner);
   }
@@ -3275,9 +3281,9 @@ cv.addEventListener('wheel', function(e){
   zoomAt(cam.zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
 
-/* 撳兵種卡 = 即刻出一隻；按住 = 每 0.96 秒出一隻（慢 3 倍） */
+/* 撳兵種卡 = 即刻出一隻；按住 = 每 0.1 秒出一隻（連發，無兵數上限） */
 let hold = null;
-const HOLD_MS = 960;
+const HOLD_MS = 100;
 function trySpawnCard(k){
   if (phase !== 'play' || !cities[mySlot].alive) return false;
   if (myType(k) < 1) return false;
@@ -3371,7 +3377,7 @@ function syncFormBtn(){
 }
 syncFormBtn();
 $('bForm').addEventListener('click', function(){
-  Snd.ensure(); Snd.click();
+  Snd.ensure(); Snd.formSwitch();
   myForm = FORMS[(FORMS.findIndex(function(x){ return x.id === myForm; }) + 1) % FORMS.length].id;
   syncFormBtn();
   netCmd({ c: 'form', form: myForm, gid: selectedGid, slot: mySlot });
@@ -3417,9 +3423,7 @@ function runCmd(c, from){
       return true;
     case 'spawn': {
       if (phase !== 'play' || !cty || !cty.alive) return false;
-      const src = pickSource(slot, c.k, null);
-      if (!src || (src.pool[c.k] || 0) < 1) return false;
-      src.pool[c.k] -= 1;
+      /* 玩法改咗：手動出兵唔使 pool 資源，按住 0.1s 連發、無上限 */
       const el = eliteOf(slot);
       const useElite = !!c.elite && el.ready;
       if (useElite){ el.ready = false; el.charge = 0; }
@@ -3441,7 +3445,7 @@ function runCmd(c, from){
       const list = allMyEntities(slot);
       if (!list.length){ if (slot === mySlot) Snd.deny(); return false; }
       gatherPlayerEntities(list, rallyOf(slot), true, myFormOf(slot));
-      if (slot === mySlot) say('⚑ <b>全軍集結</b>返主城！');
+      if (slot === mySlot){ Snd.rally(); say('⚑ <b>全軍集結</b>返主城！'); }
       return true;
     }
     case 'split': {
