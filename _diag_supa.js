@@ -64,13 +64,17 @@ function waitPort(url, tries){
     const cnt = await A.evaluate(() => window.__FACTIONS());
     console.log('host faction unit counts:', JSON.stringify(cnt), '| expect B slot', gB.mySlot, '>=12, A slot', gA.mySlot, '>=8');
 
-    // guest 真指令施法：1.2 秒預警 -> 就地爆發
+    // guest 真指令施法（而家要用金幣）：金幣由房主權威加 → 快照同步返 guest
+    await A.evaluate((s) => window.__GOLD(s, 200), gB.mySlot);
+    await A.waitForTimeout(500);
     await B.evaluate(() => window.__NETCMD({ c: 'spell', k: 'fire', x: 3, z: -3 }));
     await A.waitForTimeout(400);
     const fxCast = await A.evaluate(() => window.__FX().map(f => ({ kind: f.kind, r: f.r })));
     await A.waitForTimeout(1400);
     const fxImpact = await A.evaluate(() => window.__FX().map(f => f.kind));
     console.log('spell fx cast:', JSON.stringify(fxCast), '| after 1.2s:', JSON.stringify(fxImpact));
+    const netA2 = await A.evaluate(() => window.__NET().ns), netB2 = await B.evaluate(() => window.__NET().ns);
+    console.log('netA ns:', JSON.stringify(netA2), '| netB ns:', JSON.stringify(netB2));
 
     // 斷線掣
     await B.click('#netLeaveBtn');

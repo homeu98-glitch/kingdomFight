@@ -59,6 +59,7 @@ function waitPort(url, tries){
     // guest 先出 20 兵再施魔法（火球，犧牲 15 兵）
     await B.evaluate(() => { for (let i = 0; i < 20; i++) window.__CMD({ c: 'spawn', k: 'sword' }); });
     await B.waitForTimeout(300);
+    await B.evaluate(() => window.__GOLD(window.__G().mySlot, 100));
     await B.evaluate(() => window.__CMD({ c: 'spell', k: 'fire', x: 0, z: 0 }));
     await B.waitForTimeout(280);
     const fx = await A.evaluate(() => window.__FX().length);

@@ -14,7 +14,8 @@
     color:var(--ink);overflow:hidden;
   }
   #phone{
-    position:relative;width:min(394px,100vw);height:min(844px,100vh);max-height:100vh;background:#0b1120;border-radius:30px;overflow:hidden;
+    position:relative;width:min(394px,100vw);height:min(844px,100vh);max-height:100vh;background:#0b1120;border-radius:30px;
+    overflow:hidden;overflow:clip; /* clip：唔俾 scrollIntoView 把版面捲走（小屏按開始掣會位移） */
     display:flex;flex-direction:column;flex:none;
     box-shadow:0 30px 70px rgba(20,30,60,.35),0 0 0 8px #0b1120,0 0 0 9px #2a3550;
   }
@@ -37,6 +38,7 @@
   .hud-mid .lbl{font-size:9px;color:#e5cfae;letter-spacing:.5px;font-weight:800;white-space:nowrap}
   .hud-mid .big{font-size:clamp(17px,5.2vw,21px);font-weight:900;color:#fff;text-shadow:0 2px 0 #120c09;font-variant-numeric:tabular-nums}
   .capLbl{font-size:clamp(9px,2.6vw,11px);font-weight:800;color:#e5cfae;font-variant-numeric:tabular-nums}
+  .capLbl.full{color:#ff9aa2}
   .rate{font-size:clamp(8px,2.5vw,10px);font-weight:800;color:#8df0b0;text-shadow:0 1px 0 rgba(0,0,0,.5);white-space:nowrap}
   .chip{
     background:linear-gradient(180deg,#2a3448,#161e2c);border:2px solid #120c09;border-radius:9px;padding:2px 5px;
@@ -169,6 +171,7 @@
   .shopHead button{width:34px;height:34px;border-radius:10px;border:2px solid #1a120c;background:#5c3a30;color:#fff;font-size:15px;font-weight:900;cursor:pointer}
   .shopTip{font-size:10.5px;color:#e5cfae;margin:7px 0 9px;line-height:1.4}
   .shopRow{background:rgba(14,10,8,.45);border:2px solid #120c09;border-radius:13px;padding:8px;margin-bottom:8px}
+  .shopRow.focus{border-color:#ffd166;box-shadow:0 0 0 2px rgba(255,209,102,.45),0 0 14px rgba(255,209,102,.35)}
   .shopRowTtl{font-size:13px;font-weight:900;color:#ffde7a;margin-bottom:6px;display:flex;justify-content:space-between}
   .shopRowTtl small{font-size:10px;color:#c9b79a;font-weight:700}
   .shopStats{display:flex;gap:6px}
@@ -336,12 +339,20 @@
     background:radial-gradient(circle at 40% 28%,#f07de0,#b43ec7);border:2px solid #ffe3a0;border-radius:999px;padding:0 5px;line-height:1.45;
     box-shadow:0 2px 0 #2a0d2e;font-variant-numeric:tabular-nums;
   }
-  .card .bar{position:absolute;left:4px;right:4px;bottom:0;height:5px;background:rgba(16,10,6,.7);border-radius:0 0 6px 6px;overflow:hidden}
-  .card .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff8ad8)}
+  .card .price{
+    position:absolute;top:5px;right:5px;z-index:2;text-align:center;font-size:clamp(10px,3.1vw,12px);font-weight:900;color:#3a2400;
+    background:linear-gradient(180deg,#ffe27a,#ffb21f);border:2px solid #ffefc0;border-radius:999px;padding:0 6px;line-height:1.5;
+    box-shadow:0 2px 0 #7a4a00;font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .card.max .price{background:linear-gradient(180deg,#c8d4e4,#8494ab);color:#1f2a3a;border-color:#e4edf9;box-shadow:0 2px 0 #3a4658}
+  .card.down{transform:translateY(3px);filter:brightness(1.12)}
+  .card .bar{position:absolute;left:4px;right:4px;bottom:0;height:6px;background:rgba(16,10,6,.72);border-radius:0 0 6px 6px;overflow:hidden}
+  .card .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff8ad8);transition:width .25s}
+  .card .bar.ok i{background:linear-gradient(90deg,#8df0a8,#ffd166)}
   .card:active{transform:translateY(4px);box-shadow:0 0 0 #120c09, inset 0 2px 0 rgba(255,220,150,.4)}
   .card.hit{animation:cardHit .16s ease-out}
   @keyframes cardHit{0%{filter:brightness(1.55)}100%{filter:none}}
-  .card.dis{filter:grayscale(.65) brightness(.68)}
+  .card.dis{filter:grayscale(.5) brightness(.74)}
   .card.dis .ct{background:#5a657a;border-color:#8a94a8}
 
   /* ===== 彈層 ===== */
@@ -349,7 +360,9 @@
     position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     background:rgba(6,10,20,.8);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
     padding:20px;z-index:7;transition:opacity .25s;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;   /* 細屏時成個彈層可以捲，掣唔會跌出畫面 */
   }
+  .ovl > .sheet,.ovl > .res{margin:auto;flex:none}
   .ovl.hide{opacity:0;pointer-events:none}
   .sheet,.res{
     width:100%;background:linear-gradient(180deg,#22304a,#151e30);border:3px solid #0c111c;border-radius:20px;
@@ -413,7 +426,7 @@
     <div class="ttl">王國大亂鬥</div>
     <div class="hud-mid">
       <span class="lbl">兵力</span>
-      <span class="big" id="myTroops">13</span><span class="capLbl">/150</span>
+      <span class="big" id="myTroops">13</span><span class="capLbl" id="capLbl">/150</span>
       <span class="rate" id="prod">+1.4/秒</span>
     </div>
     <button class="chip goldChip" id="goldBtn" title="用金幣升級兵種（攻擊／防禦／速度）">💰 <span id="goldTxt">0</span></button>
@@ -441,10 +454,10 @@
     <div id="skills">
       <button class="sk" id="skMagic" title="魔法與技能">✨</button>
       <div id="magicMenu" class="hide">
-        <div class="menuTtl">🔮 魔法 <small>犧牲兵 · 1.2 秒詠唱</small></div>
-        <button class="actBtn" data-sp="fire"><span>🔥 火球</span><i>12兵 · 燒4秒</i></button>
-        <button class="actBtn" data-sp="ice"><span>🧊 冰凍</span><i>10兵 · 冰4秒</i></button>
-        <button class="actBtn" data-sp="bolt"><span>⚡ 雷電</span><i>14兵 · 即時爆傷</i></button>
+        <div class="menuTtl">🔮 魔法 <small>用金幣施法 · 1.2 秒詠唱</small></div>
+        <button class="actBtn" data-sp="fire"><span>🔥 火球</span><i>10💰 · 燒4秒</i></button>
+        <button class="actBtn" data-sp="ice"><span>🧊 冰凍</span><i>8💰 · 冰4秒</i></button>
+        <button class="actBtn" data-sp="bolt"><span>⚡ 雷電</span><i>12💰 · 即時爆傷</i></button>
         <div class="menuTtl" style="margin-top:6px">🛡 技能</div>
         <button class="actBtn" id="skSprint"><span>⚡ 急行軍</span><i>3.5秒加速</i><span class="cd"></span></button>
         <button class="actBtn" id="skGuard"><span>🛡 護城</span><i>4秒減傷</i><span class="cd"></span></button>
@@ -480,7 +493,8 @@
           </g>
         </svg></span>
         <span class="nm">劍士</span>
-        <span class="ct">×6</span>
+        <span class="ct">Lv1</span>
+        <span class="price">20💰</span>
         <span class="bar"><i></i></span>
       </button>
       <button class="card" data-t="arch">
@@ -502,7 +516,8 @@
           </g>
         </svg></span>
         <span class="nm">弓兵</span>
-        <span class="ct">×4</span>
+        <span class="ct">Lv1</span>
+        <span class="price">20💰</span>
         <span class="bar"><i></i></span>
       </button>
       <button class="card" data-t="pike">
@@ -522,7 +537,8 @@
           </g>
         </svg></span>
         <span class="nm">槍兵</span>
-        <span class="ct">×3</span>
+        <span class="ct">Lv1</span>
+        <span class="price">20💰</span>
         <span class="bar"><i></i></span>
       </button>
     </div>
@@ -539,11 +555,11 @@
         <button id="autoBtn">🎲 自動配對</button>
       </div>
       <div class="rules">
-        <div class="rule"><span class="ri">1</span><div><b>節奏出兵</b>　撳／按住兵種卡 <b>每 0.8 秒出一隻</b>（切換兵種共用節奏），每人一局最多 <b>150 隻</b>；兵喺主城前待命，要你指揮</div></div>
+        <div class="rule"><span class="ri">1</span><div><b>自動出兵</b>　三種兵會<b>自己喺主城外定時生成</b>（開頭約 2 秒一隻，中段 1.5 秒，最後 1 分鐘 1 秒），每人最多 <b>150 隻</b>；你只需要專心<b>控兵</b>！</div></div>
         <div class="rule"><span class="ri">2</span><div><b>一撳成團／分兵</b>　<b>★全選</b> 拉晒成一團（長按召集返城）；選中兵團撳 <b>✂分兵</b> 按兵種拆做 3 隊，分頭包抄</div></div>
-        <div class="rule"><span class="ri">3</span><div><b>⬆ 金幣升級</b>　<b>殺 1 隻兵 +1 金、佔 1 座中立城 +10 金</b>；撳頂部 <b>💰</b> 買 <b>攻擊／防禦／速度</b> 升級，每項最高 Lv5，即刻強化全軍</div></div>
+        <div class="rule"><span class="ri">3</span><div><b>⬆ 金幣升級</b>　<b>殺 1 隻兵 +1 金、佔 1 座中立城 +10 金</b>；撳<b>底部三張卡</b>即刻買該兵種升級（攻擊／防禦／速度，每項 Lv1–5），長按卡片開詳細面板</div></div>
         <div class="rule"><span class="ri">4</span><div><b>👑 巨人合成</b>　同款兵儲夠 <b>50 隻</b>，底部彈出合成掣 — 50 兵合一隻巨型戰士，一隻頂一隊</div></div>
-        <div class="rule"><span class="ri">5</span><div><b>✨ 魔法與技能</b>　撳右側 <b>✨</b> 揀 <b>🔥火球／🧊冰凍／⚡雷電</b>，再撳地圖落點：<b>1.2 秒詠唱預警</b>俾人走位，火球燒 4 秒、冰凍定身 4 秒、雷電即時大範圍劈落</div></div>
+        <div class="rule"><span class="ri">5</span><div><b>✨ 魔法與技能</b>　撳右側 <b>✨</b> 用<b>金幣</b>買 <b>🔥火球 10💰／🧊冰凍 8💰／⚡雷電 12💰</b>，再撳地圖落點：<b>1.2 秒詠唱預警</b>俾人走位，火球燒 4 秒、冰凍定身 4 秒、雷電即時大範圍劈落</div></div>
         <div class="rule"><span class="ri">6</span><div><b>指揮與陣型</b>　撳兵團再<b>撳目的地／敵城</b>；<b>⚔</b> 掣切換突擊／方陣／散兵；克制劍&gt;弓&gt;槍&gt;劍</div></div>
         <div class="rule"><span class="ri">7</span><div><b>多人同房</b>　輸入同一房號（或開網址加 <b>?room=房號</b>）即可 6–10 人即時同步；未坐滿由 AI 補位。主城 50 血、城堡 22 血</div></div>
       </div>
@@ -666,13 +682,13 @@ const UPG_STATS = [
 ];
 const UPG_STAT_IDS = ['atk','def','spd'];
 
-/* ================= 巨人合成 + 犧牲魔法 ================= */
+/* ================= 巨人合成 + 金幣魔法 ================= */
 const MERGE_NEED = 50;                    /* 50 隻同款兵合成一隻巨人 */
 const GIANT_DMG = 1.3, GIANT_HP = 1.45, GIANT_SPD = 0.78, GIANT_SCALE = 2.15;
 const SPELLS = {
-  fire: { name: '火球', icon: '🔥', cost: 12, dps: 28, dur: 4.0, radius: 2.9, cityDps: 14, cast: 1.2, color: 0xff5228 },
-  ice:  { name: '冰凍', icon: '🧊', cost: 10, radius: 2.9, freeze: 4.0, dur: 4.0, cast: 1.2, color: 0x9fdcff },
-  bolt: { name: '雷電', icon: '⚡', cost: 14, dmg: 95, cityDmg: 34, radius: 2.7, cast: 1.2, color: 0xfff2a8 }
+  fire: { name: '火球', icon: '🔥', cost: 10, dps: 28, dur: 4.0, radius: 2.9, cityDps: 14, cast: 1.2, color: 0xff5228 },
+  ice:  { name: '冰凍', icon: '🧊', cost: 8,  radius: 2.9, freeze: 4.0, dur: 4.0, cast: 1.2, color: 0x9fdcff },
+  bolt: { name: '雷電', icon: '⚡', cost: 12, dmg: 95, cityDmg: 34, radius: 2.7, cast: 1.2, color: 0xfff2a8 }
 };
 const SPELLKEYS = ['fire', 'ice', 'bolt'];
 
@@ -1252,7 +1268,7 @@ let humanSlots = { 0: true };       //  由真人操控嘅槽位（其餘交 AI�
 let netRole = 'offline';            //  offline | host | guest
 let roomCode = '';
 let nextEid = 1;                    //  兵仔穩定 id（同步用）
-const SKs = [], elites = [], golds = [], upgrades = [], spawnGate = [];
+const SKs = [], elites = [], golds = [], upgrades = [];
 function skOf(slot){
   if (!SKs[slot]) SKs[slot] = { sprint: { cd: 0, max: 16, active: 0 }, guard: { cd: 0, max: 20, active: 0 } };
   return SKs[slot];
@@ -2831,6 +2847,33 @@ function demoStep(){
   }
 }
 
+/* ---- 自動出兵：主城每次儲夠 1 隻兵就喺城外（集結點）自動生成 ----
+   節奏跟產能：頭 1 分鐘每種兵約 2 秒一隻、中段 1.5 秒、最後 1 分鐘 1 秒；
+   每人最多 150 隻存活，到頂就停（pool 繼續儲）。玩家只需要控兵。 */
+let lastCapMsg = -99, capWarned = false;
+function autoSpawnFromCity(slot, c){
+  if (countFactionUnits(slot) >= MAX_PLAYER_UNITS){
+    if (slot === mySlot && !capWarned){
+      capWarned = true;
+      say('⚠ <b>兵力已達 ' + MAX_PLAYER_UNITS + ' 隻上限</b>　合成巨人或放魔法可騰出位置');
+    }
+    return;
+  }
+  for (let i = 0; i < TYPEKEYS.length; i++){
+    const key = TYPEKEYS[i];
+    if ((c.pool[key] || 0) < 1) continue;
+    if (countFactionUnits(slot) >= MAX_PLAYER_UNITS) break;
+    c.pool[key] -= 1;
+    const el = eliteOf(slot);
+    const useElite = el.ready;
+    if (useElite){
+      el.ready = false; el.charge = 0;
+      if (slot === mySlot){ Snd.eliteReady(); say('👑 <b>皇冠精英出場</b>：佢已經加入城外兵團'); }
+    }
+    spawnPlayerSoldier(slot, key, useElite);
+  }
+}
+
 function update(dt, now){
   elapsed += dt;
   timeLeft -= dt;
@@ -2845,6 +2888,8 @@ function update(dt, now){
     c.pool.sword = (c.pool.sword || 0) + PROD.sword * k * dt * sm;
     c.pool.arch  = (c.pool.arch  || 0) + PROD.arch  * k * dt * sm;
     c.pool.pike  = (c.pool.pike  || 0) + PROD.pike  * k * dt * sm;
+    /* 自動出兵：玩家主城儲夠 1 隻就自動喺城外生成（AI 由 aiStep 出兵） */
+    if (c.home && c.alive && humanSlots[c.id]) autoSpawnFromCity(c.id, c);
   }
 
   aiStep(dt);
@@ -2941,7 +2986,7 @@ function updateEntityVisuals(dt, now){
       continue;
     }
     if (netRole === 'guest'){
-      const k = Math.min(1, dt * 14);
+      const k = 1 - Math.exp(-dt * 16);   /* 幀率無關嘅平滑，跟住 host 快照目標位 */
       e.x += (e.gx - e.x) * k; e.z += (e.gz - e.z) * k;
     }
     if (e.pop < 1) e.pop = Math.min(1, e.pop + dt * 2.4);
@@ -3182,6 +3227,15 @@ function updateVisuals(dt, now){
   updateSlashes();
   updateRangeRings();
   updatePaths(now);
+
+  /* guest 兵團座標平滑跟住 host 快照目標，避免 10Hz 一格一格咁跳 */
+  const gk = netRole === 'guest' ? (1 - Math.exp(-dt * 16)) : 1;
+  if (netRole === 'guest'){
+    for (let i = 0; i < groups.length; i++){
+      const g = groups[i];
+      if (g.gx !== undefined){ g.x += (g.gx - g.x) * gk; g.z += (g.gz - g.z) * gk; }
+    }
+  }
 
   let selG = null;
   for (let i = 0; i < groups.length; i++){
@@ -3490,9 +3544,11 @@ const __PR = [];
 function syncHud(){
   const me = cities[mySlot];
   if (!me) return;
-  const tot = me.alive ? Math.floor(kingdomTotal(mySlot)) : 0;
+  const tot = me.alive ? countFactionUnits(mySlot) : 0;
   const el = $('myTroops');
   if (el.textContent !== String(tot)) el.textContent = String(tot);
+  const fullCap = tot >= MAX_PLAYER_UNITS;
+  if (fullCap !== $('capLbl')._full){ $('capLbl')._full = fullCap; $('capLbl').classList.toggle('full', fullCap); }
   const s = __PR.slice(-30);
   const ag = s.length ? s.reduce((a, b) => a + (b.gap || 16.7), 0) / s.length : 16.7;
   const fps = Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, ag))));
@@ -3506,18 +3562,26 @@ function syncHud(){
   const te = $('timer'); if (te.textContent !== tt) te.textContent = tt;
 }
 function updateCards(){
-  const alive = cities[mySlot] ? cities[mySlot].alive : false;
-  const full = countFactionUnits(mySlot) >= MAX_PLAYER_UNITS;
+  const can = phase === 'play' && cities[mySlot] && cities[mySlot].alive;
+  const gold = Math.floor(goldOf(mySlot));
   document.querySelectorAll('.card').forEach(function(btn){
     const k = btn.dataset.t;
-    const n = alive ? Math.floor(myTypeTroops(mySlot, k)) : 0;
-    const txt = '×' + n;
+    const u = upgOf(mySlot)[k];
+    const lvl = 1 + (u.atk - 1) + (u.def - 1) + (u.spd - 1);   /* 強化總等級：Lv1（未升）～ Lv13（全滿） */
     const ct = btn.querySelector('.ct');
+    const txt = 'Lv' + lvl;
     if (ct.textContent !== txt) ct.textContent = txt;
-    btn.classList.toggle('dis', full || phase !== 'play');
-    const bar = btn.querySelector('.bar i');
-    const w = Math.min(100, Math.round(n / MERGE_NEED * 100)) + '%';
+    const nx = nextUpg(mySlot, k);
+    const pr = btn.querySelector('.price');
+    const ptxt = nx ? (nx.cost + '💰') : 'MAX';
+    if (pr.textContent !== ptxt) pr.textContent = ptxt;
+    const afford = !!nx && gold >= nx.cost && can;
+    btn.classList.toggle('dis', !afford);
+    btn.classList.toggle('max', !nx);
+    const barEl = btn.querySelector('.bar'), bar = barEl.querySelector('i');
+    const w = nx ? Math.min(100, Math.round(gold / nx.cost * 100)) + '%' : '100%';
     if (bar._w !== w){ bar.style.width = w; bar._w = w; }
+    barEl.classList.toggle('ok', afford);
   });
 }
 
@@ -3582,7 +3646,7 @@ function clearWorld(){
   labelsEl.innerHTML = '';
   entities = []; arrows = []; sparks = []; groups = [];
   spellZones.length = 0; for (const k in clientZones) delete clientZones[k]; for (const k in impactSeen) delete impactSeen[k];
-  for (const k in spawnGate) delete spawnGate[k]; for (const k in lastSpellCd) delete lastSpellCd[k];
+  for (const k in lastSpellCd) delete lastSpellCd[k];
   for (const k in golds) delete golds[k]; for (const k in upgrades) delete upgrades[k];
   spellFx.forEach(disposeFxMeshes); spellFx.length = 0;
   nextEid = 1;
@@ -3630,6 +3694,7 @@ function init(){
   $('selbox').style.display = 'none';
   updateSqChip();
   SKs.length = 0; elites.length = 0;
+  capWarned = false; lastCapMsg = -99;
   stats = { spawns: 0, holds: 0, kills: 0, captures: 0 };
   $('over').classList.add('hide');
   $('count').classList.add('hide');
@@ -3841,55 +3906,64 @@ cv.addEventListener('wheel', function(e){
   zoomAt(cam.zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
 
-/* 全局出兵節奏：0.8 秒一隻，切換任何兵種都共用同一個冷卻；每人最多 150 隻 */
-let hold = null;
-let nextSpawnAt = 0;
-const HOLD_MS = 800;
-let lastCapWarn = 0;
-function trySpawnCard(k){
-  const now = performance.now();
-  if (now < nextSpawnAt) return false;
-  if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive) return false;
-  if (countFactionUnits(mySlot) >= MAX_PLAYER_UNITS){
-    if (now - lastCapWarn > 1400){
-      lastCapWarn = now; Snd.deny();
-      say('⚠ <b>兵力已達上限 ' + MAX_PLAYER_UNITS + ' 隻</b>：合成巨人或放魔法可騰出空間');
-    }
-    nextSpawnAt = now + HOLD_MS;
-    return false;
-  }
-  const el = eliteOf(mySlot);
-  const useElite = el.ready;
-  const ok = netCmd({ c: 'spawn', k: k, elite: useElite, slot: mySlot });
-  if (ok){
-    nextSpawnAt = now + HOLD_MS;
-    if (useElite){ el.ready = false; el.charge = 0; }
-  }
-  return ok;
-}
+/* ================= 底部三張卡 = 兵種升級（自動出兵之後，玩家只需要控兵＋買升級） ================= */
 function countFactionUnits(slot){
   let n = 0;
   for (let i = 0; i < entities.length; i++) if (entities[i].alive && entities[i].faction === slot) n++;
   return n;
 }
+/* 下一項最值得買嘅升級：揀等級最低嘅屬性（同一級就揀平啲）；全滿回 null */
+function nextUpg(slot, k){
+  const u = upgOf(slot)[k];
+  let best = null;
+  for (let i = 0; i < UPG_STAT_IDS.length; i++){
+    const s = UPG_STAT_IDS[i], lv = u[s] || 1;
+    if (lv >= UPG_MAX) continue;
+    const cost = upgCost(slot, k, s);
+    if (!best || lv < best.lv || (lv === best.lv && cost < best.cost)) best = { s: s, lv: lv, cost: cost };
+  }
+  return best;
+}
+function buyUpgrade(k){
+  if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive){ Snd.deny(); return false; }
+  const nx = nextUpg(mySlot, k);
+  if (!nx){ Snd.deny(); say('⭐ <b>' + T[k].name + '</b> 已經全部升到 Lv' + UPG_MAX + ' 滿級'); return false; }
+  if (goldOf(mySlot) < nx.cost){
+    Snd.deny();
+    say('💰 金幣不足：<b>' + T[k].name + ' ' + UPG_STATS.find(function(x){ return x.id === nx.s; }).name + ' Lv' + (nx.lv + 1) + '</b> 要 ' + nx.cost + ' 金（你有 ' + Math.floor(goldOf(mySlot)) + '）');
+    return false;
+  }
+  const ok = netCmd({ c: 'buy', k: k, s: nx.s });
+  if (ok){
+    const btn = document.querySelector('.card[data-t="' + k + '"]');
+    if (btn){ btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit'); }
+    if (netRole === 'guest') Snd.upgrade();
+  }
+  return ok;
+}
 document.querySelectorAll('.card').forEach(function(btn){
   const k = btn.dataset.t;
+  let lp = null, longFired = false;
   btn.addEventListener('pointerdown', function(e){
     e.preventDefault();
     Snd.ensure();
     if (phase !== 'play') return;
-    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-    hold = { k: k, el: btn };
-    if (!trySpawnCard(k)) return;
-    btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
-    updatePill();
+    longFired = false;
+    btn.classList.add('down');
+    lp = setTimeout(function(){
+      lp = null; longFired = true;
+      btn.classList.remove('down');
+      openShop(k);
+    }, 480);
   });
-  function release(){
-    if (hold && hold.el === btn) hold = null;
-  }
-  btn.addEventListener('pointerup', release);
-  btn.addEventListener('pointercancel', release);
-  btn.addEventListener('lostpointercapture', release);
+  function cancel(){ if (lp){ clearTimeout(lp); lp = null; } btn.classList.remove('down'); }
+  btn.addEventListener('pointerup', function(){
+    const wasLong = longFired; longFired = false;
+    cancel();
+    if (!wasLong) buyUpgrade(k);
+  });
+  btn.addEventListener('pointercancel', cancel);
+  btn.addEventListener('pointerleave', cancel);
 });
 
 const PN = parseInt((location.search.match(/p=(\d+)/) || [])[1] || '10', 10);
@@ -3967,7 +4041,7 @@ document.addEventListener('pointerdown', function(ev){
 function updateAimPill(){
   if (aimSpell){
     const sp = SPELLS[aimSpell];
-    pillEl.innerHTML = sp.icon + ' <b>' + sp.name + '</b>：撳地圖揀落點（犧牲 ' + sp.cost + ' 兵 · ' + sp.cast + ' 秒詠唱）· 再撳 ✨ 取消';
+    pillEl.innerHTML = sp.icon + ' <b>' + sp.name + '</b>：撳地圖揀落點（' + sp.cost + '💰 · ' + sp.cast + ' 秒詠唱）· 再撳 ✨ 取消';
   } else updatePill();
 }
 function castSpellAt(wx, wz){
@@ -3978,12 +4052,19 @@ function castSpellAt(wx, wz){
 
 /* ================= 兵種升級商店（金幣 -> 攻擊／防禦／速度） ================= */
 const shopPanel = $('shopPanel'), shopRows = $('shopRows');
-let shopOpen = false, lastShopSig = '';
+let shopOpen = false, lastShopSig = '', shopFocus = '';
 function toggleShop(force){
   shopOpen = typeof force === 'boolean' ? force : !shopOpen;
   shopPanel.classList.toggle('hide', !shopOpen);
   $('goldBtn').classList.toggle('on', shopOpen);
   if (shopOpen){ renderShop(true); Snd.ensure(); Snd.click(); }
+  else shopFocus = '';
+}
+/* 長按底部卡片：直接打開詳細升級面板並高亮該兵種 */
+function openShop(k){
+  shopFocus = k || '';
+  if (!shopOpen) toggleShop(true); else renderShop(true);
+  Snd.click();
 }
 $('goldBtn').addEventListener('click', function(ev){ ev.stopPropagation(); toggleShop(); });
 $('shopClose').addEventListener('click', function(ev){ ev.stopPropagation(); toggleShop(false); });
@@ -4003,7 +4084,7 @@ function renderShop(force){
   for (let i = 0; i < TYPEKEYS.length; i++){
     const k = TYPEKEYS[i], t = T[k], u = upgOf(mySlot)[k];
     const tot = u.atk + u.def + u.spd - 3;
-    html += '<div class="shopRow"><div class="shopRowTtl"><span>' + t.icon + ' ' + t.name + '</span><small>已升 ' + tot + ' 級</small></div><div class="shopStats">';
+    html += '<div class="shopRow' + (shopFocus === k ? ' focus' : '') + '"><div class="shopRowTtl"><span>' + t.icon + ' ' + t.name + '</span><small>已升 ' + tot + ' 級</small></div><div class="shopStats">';
     for (let j = 0; j < UPG_STATS.length; j++){
       const s = UPG_STATS[j], lv = u[s.id], cost = upgCost(mySlot, k, s.id);
       const cls = lv >= UPG_MAX ? 'max' : (gold < cost ? 'dis' : '');
@@ -4014,6 +4095,10 @@ function renderShop(force){
     html += '</div></div>';
   }
   shopRows.innerHTML = html;
+  if (shopFocus){
+    const fr = shopRows.querySelector('.shopRow.focus');
+    if (fr && fr.scrollIntoView) try { fr.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+  }
   shopRows.querySelectorAll('.upBtn').forEach(function(b){
     b.addEventListener('click', function(ev){
       ev.stopPropagation();
@@ -4122,18 +4207,13 @@ function runCmd(c, from){
       }
       return true;
     case 'spawn': {
+      /* 保留俾測試／診斷用：正常玩家兵係 autoSpawnFromCity 自動出 */
       if (phase !== 'play' || !cty || !cty.alive) return false;
-      /* 全局 0.8 秒一隻、每人 150 上限（房主權威驗證，防 guest 連發洗版） */
       if (!T[c.k]) return false;
-      const now = performance.now();
-      if (!c.force){
-        if (now < (spawnGate[slot] || 0)) return false;
-        if (countFactionUnits(slot) >= MAX_PLAYER_UNITS){
-          if (slot === mySlot){ Snd.deny(); say('⚠ <b>兵力已達上限 ' + MAX_PLAYER_UNITS + ' 隻</b>'); }
-          return false;
-        }
+      if (countFactionUnits(slot) >= MAX_PLAYER_UNITS){
+        if (slot === mySlot){ Snd.deny(); say('⚠ <b>兵力已達 ' + MAX_PLAYER_UNITS + ' 隻上限</b>'); }
+        return false;
       }
-      spawnGate[slot] = now + HOLD_MS;
       const el = eliteOf(slot);
       const useElite = !!c.elite && el.ready;
       if (useElite){ el.ready = false; el.charge = 0; }
@@ -4192,10 +4272,11 @@ function runCmd(c, from){
       if (!sp || typeof c.x !== 'number' || typeof c.z !== 'number') return false;
       const now = performance.now();
       if (!c.force && now < (lastSpellCd[slot] || 0)){ if (slot === mySlot){ Snd.deny(); say('⏳ 法術冷卻中，請稍等'); } return false; }
-      if (consumeTroops(slot, sp.cost, { x: c.x, z: c.z }) < 0){
-        if (slot === mySlot){ Snd.deny(); say('⚠ 犧牲兵唔夠 ' + sp.cost + ' 隻，放唔到 ' + sp.name); }
+      if (!c.force && goldOf(slot) < sp.cost){
+        if (slot === mySlot){ Snd.deny(); say('💰 金幣不足：' + sp.icon + ' ' + sp.name + ' 要 ' + sp.cost + ' 金（你有 ' + Math.floor(goldOf(slot)) + '）'); }
         return false;
       }
+      addGold(slot, -sp.cost);
       lastSpellCd[slot] = now + 5500;
       return beginSpell(slot, c.k, c.x, c.z);
     }
@@ -4270,16 +4351,16 @@ function buildSnapshot(){
       +(g.orderPoint ? g.orderPoint.x : g.x).toFixed(2), +(g.orderPoint ? g.orderPoint.z : g.z).toFixed(2),
       g.sel === undefined ? -1 : g.sel, g.homeRally ? 1 : 0, g.arrived ? 1 : 0];
   });
-  /* 壓縮單位串：慳 ~35% 位元組 + guest 唔使 parse 幾百個嵌套 array */
+  /* 單位串（瘦身版，每隻 ~9 欄）：eid,type,faction,x,z,hp,flags,group,atk
+     flags: 1=elite 2=giant；face／moving 由 guest 用位移自己推導（唔使傳，少 2 欄） */
   const up = [];
   for (let i = 0; i < entities.length; i++){
     const e = entities[i];
     if (!e.alive) continue;
     up.push(e.eid + ',' + (TYPEC[e.type] || 's') + ',' + e.faction + ',' +
       Math.round(e.x * 10) + ',' + Math.round(e.z * 10) + ',' + Math.round(e.hp * 10) + ',' +
-      (e.elite ? 1 : 0) + ',' + (e.group ? e.group.id : -1) + ',' +
-      Math.round(e.offx * 10) + ',' + Math.round(e.offz * 10) + ',' + Math.round(e.face * 10) + ',' +
-      (e.moving ? 1 : 0) + ',' + Math.round((e.atk || 0) * 10) + ',' + (e.giant ? 1 : 0));
+      ((e.elite ? 1 : 0) | (e.giant ? 2 : 0)) + ',' + (e.group ? e.group.id : -1) + ',' +
+      Math.round((e.atk || 0) * 10));
   }
   /* SKs/elites 係稀疏數組（lazy-init）——map 會保留空洞變 null，guest 解析就炸。改用顯式循環 */
   const sk = [], el = [], gd = [], ug = [];
@@ -4349,14 +4430,16 @@ function applySnapshot(s){
     let g = gmap[a[0]];
     if (!g){
       g = { id: a[0], owner: a[1], kind: a[2], form: a[3] || 'rush', counts: {}, entities: [], state: 'march',
-            calm: 0, arrived: !!a[13], x: a[4], z: a[5], tx: a[4], tz: a[5], target: a[7] ? { type: a[7], id: a[8] } : null,
+            calm: 0, arrived: !!a[13], x: a[4], z: a[5], gx: a[4], gz: a[5], tx: a[4], tz: a[5], target: a[7] ? { type: a[7], id: a[8] } : null,
             order: { type: a[6] || 'move', x: a[9], z: a[10] }, orderPoint: { x: a[9], z: a[10] },
             labelEl: null, single: null, dead: false, ambush: 0, sel: a[11], selected: a[11] === mySlot, homeRally: !!a[12] };
       makeGroupLabel(g);
       groups.push(g);
     }
     g.owner = a[1]; g.kind = a[2]; g.form = a[3] || 'rush';
-    g.x = a[4]; g.z = a[5]; g.order = { type: a[6] || 'move', x: a[9], z: a[10] };
+    /* 只更新目標座標，實際 x/z 由 updateVisuals 平滑追上去（guest 唔會 10Hz 跳格） */
+    g.gx = a[4]; g.gz = a[5];
+    g.order = { type: a[6] || 'move', x: a[9], z: a[10] };
     g.target = a[7] ? { type: a[7], id: a[8] } : null;
     g.orderPoint = { x: a[9], z: a[10] };
     g.sel = a[11]; g.selected = a[11] === mySlot; g.homeRally = !!a[12]; g.arrived = !!a[13];
@@ -4381,14 +4464,28 @@ function applySnapshot(s){
   for (let i = 0; i < rows.length; i++){
     const a = typeof rows[i] === 'string' ? rows[i].split(',') : rows[i];
     const eid = +a[0]; keepE[eid] = true;
-    let e = emap[eid];
+    const fl = +a[6] || 0, nElite = !!(fl & 1), nGiant = !!(fl & 2);
+    let e = emap[eid], isNew = false;
     if (!e){
-      e = makeEntity(CTYPE[a[1]] || a[1], +a[2], a[13] ? MERGE_NEED : 1, !!a[6], !!a[13]);
+      isNew = true;
+      e = makeEntity(CTYPE[a[1]] || a[1], +a[2], nGiant ? MERGE_NEED : 1, nElite, nGiant);
       e.eid = eid;
     }
+    const nx = +a[3] / 10, nz = +a[4] / 10;
+    if (isNew){ e.x = nx; e.z = nz; e.gx = nx; e.gz = nz; e.tx = nx; e.tz = nz; e.tInit = 1; }
+    /* face / moving 由位移推導（host 唔使傳，仲順帶令動畫唔會跳） */
+    if (e.tInit === undefined){ e.tInit = 1; e.tx = nx; e.tz = nz; }
+    const ddx = nx - e.tx, ddz = nz - e.tz;
+    if (ddx * ddx + ddz * ddz > 0.004){
+      e.face = Math.atan2(ddx, ddz);
+      e.moving = 1;
+      e.tx = nx; e.tz = nz;
+    } else {
+      e.moving = 0;
+    }
     e.hp = +a[5] / 10; e.maxHp = Math.max(e.maxHp, e.hp);
-    e.x = +a[3] / 10; e.z = +a[4] / 10; e.gx = e.x; e.gz = e.z;
-    e.offx = +a[8] / 10; e.offz = +a[9] / 10; e.face = +a[10] / 10; e.moving = +a[11]; e.atk = +a[12] / 10;
+    e.gx = nx; e.gz = nz;
+    e.atk = +a[8] / 10;
     const g = gById[+a[7]];
     if (e.group !== g){
       if (e.group) e.group.entities = e.group.entities.filter(function(x){ return x !== e; });
@@ -4413,7 +4510,7 @@ function applySnapshot(s){
     $('count').classList.add('hide');
     phase = 'play'; endGame(rc, kl); phase = 'end';
   }
-  syncHud(); updateCards(); updatePill();
+  syncHud();
 }
 
 const Net = (function(){
@@ -4435,7 +4532,8 @@ const Net = (function(){
     SBCFG.url = u; SBCFG.key = k;
     return !!(u && k);
   }
-  const __NS = { s: 0, sb: 0, r: 0, rb: 0, t0: 0, rtt: 0, pingT: 0, syncN: 0, p2p: 0 };
+  const __NS = { s: 0, sb: 0, r: 0, rb: 0, t0: 0, rtt: 0, pingT: 0, syncN: 0, p2p: 0, seq: 0, lastSeq: 0, dup: 0 };
+  let hostCid = '';                   /* 房主 cid：guest 只需要向佢送指令 */
   /* ================= WebRTC DataChannel P2P 星形直連（Supabase 只做信令／presence／後備） ================= */
   const pcs = {}, dcs = {}, cmds = {}, iceQ = {};
   const RTC_CONF = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
@@ -4462,12 +4560,13 @@ const Net = (function(){
     if (!window.RTCPeerConnection || !cid || cid === myCid || !chan || chan.state !== 'joined') return;
     if (pcs[cid]) return;
     try { pcs[cid] = new RTCPeerConnection(RTC_CONF); } catch (e){ return; }
-    const pc = pcs[cid]; iceQ[cid] = [];
+    const pc = pcs[cid]; iceQ[cid] = []; pc._t0 = performance.now();
     pc.onicecandidate = function(e){ if (e.candidate && chan && chan.state === 'joined') sig({ t: 'rtc', k: 'ice', c: e.candidate.toJSON(), to: cid }); };
     pc.ondatachannel = function(e){ rtcBind(e.channel, cid, e.channel.label === 'cmd' ? 'cmd' : 'state'); };
     if (isHost){
-      /* 兩條通道：state 用 unordered（舊快照唔會塞住新快照），cmd 用 ordered（指令唔會排喺大封包後面） */
-      rtcBind(pc.createDataChannel('state', { ordered: false }), cid, 'state');
+      /* 兩條通道：state = 不可靠無序（PR-SCTP：舊快照直接丟，唔重傳唔塞隊，永遠最新）；
+         cmd = 可靠有序（指令唔可以跌） */
+      rtcBind(pc.createDataChannel('state', { ordered: false, maxRetransmits: 0 }), cid, 'state');
       rtcBind(pc.createDataChannel('cmd', { ordered: true }), cid, 'cmd');
       pc.createOffer().then(function(o){ return pc.setLocalDescription(o); })
         .then(function(){ sig({ t: 'rtc', k: 'offer', s: pc.localDescription.toJSON(), to: cid }); })
@@ -4497,11 +4596,24 @@ const Net = (function(){
       else if (iceQ[cid]) iceQ[cid].push(m.c);
     }
   }
-  function rtcSyncPeers(){
+  function rtcSyncPeers(retry){
     if (netRole !== 'host') return;
-    for (const cid in pcs) if (slotOwners && !Object.values(slotOwners).includes(cid)) rtcClose(cid);
+    if (slotOwners) for (const cid in pcs) if (!Object.values(slotOwners).includes(cid)) rtcClose(cid);
     if (!slotOwners) return;
-    for (const s in slotOwners){ const cid = slotOwners[s]; if (cid && cid !== myCid) rtcStart(true, cid); }
+    const now = performance.now();
+    for (const s in slotOwners){
+      const cid = slotOwners[s];
+      if (!cid || cid === myCid) continue;
+      if (dcs[cid] && dcs[cid].readyState === 'open') continue;      /* 已連通 */
+      if (pcs[cid]){
+        /* 連唔通（轉網／NAT 變咗／對方熄過 Wi-Fi）：過 7 秒就推倒重連 */
+        if (!retry) continue;
+        const t0 = pcs[cid]._t0 || 0;
+        if (now - t0 < 7000) continue;
+        rtcClose(cid);
+      }
+      rtcStart(true, cid);
+    }
   }
   function send(o){
     const isState = o.t === 'state' || o.t === 'room';
@@ -4509,22 +4621,28 @@ const Net = (function(){
     let str = '';
     try { str = JSON.stringify(o); __NS.s++; __NS.sb += str.length; } catch (e) {}
     if (mode === 'supa'){
-      /* P2P 已連嘅 peer 直連送；指令走 cmds、快照走 unordered state（唔准積壓 old snapshot） */
+      /* P2P 直連：快照走不可靠無序 state 通道、指令走可靠 cmd 通→只有房主；guest 指令只送房主 */
       let sent = 0;
       for (const cid in map){
         const ch = map[cid];
         if (ch && ch.readyState === 'open'){
-          if (isState && ch.bufferedAmount > 32768) continue;   /* 積壓就丟過期快照，唔排隊 */
+          if (!isState && netRole !== 'host' && hostCid && cid !== hostCid) continue;  /* guest 指令唔好炸畀其他 guest */
+          if ((isState || netRole === 'host') && ch.bufferedAmount > 24576) continue;  /* 積壓就丟，唔排隊 */
           try { ch.send(str); sent++; } catch (e){ delete map[cid]; }
         }
       }
-      if (sent){
-        if (netRole === 'host' && slotOwners && chan && chan.state === 'joined'){
-          let peers = 0; for (const s in slotOwners) if (slotOwners[s] && slotOwners[s] !== myCid) peers++;
-          if (sent < peers) chan.send({ type: 'broadcast', event: 'msg', payload: o });
-        }
-        return;
-      }
+      if (netRole === 'host'){
+        /* 全部 peer 都已經有 P2P：唔使再經 Supabase 廣播（以前會重複發送 → guest 雙重套用快照） */
+        if (sent && slotOwners){
+          let need = false;
+          for (const s in slotOwners){
+            const c = slotOwners[s];
+            if (!c || c === myCid) continue;
+            if (!(dcs[c] && dcs[c].readyState === 'open')){ need = true; break; }
+          }
+          if (!need) return;
+        } else if (sent && !slotOwners) return;
+      } else if (sent) return;
       if (chan && chan.state === 'joined') chan.send({ type: 'broadcast', event: 'msg', payload: o });
     } else if (ws && ws.readyState === 1) ws.send(str || JSON.stringify(o));
   }
@@ -4582,7 +4700,11 @@ const Net = (function(){
         if (m.n && m.n !== chosenPlayers){ chosenPlayers = m.n; syncPicks(); init(); }
         else if (!cities.length){ syncPicks(); init(); }
         if (m.s && m.p && m.p !== 'ready'){
-          try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @room'; }
+          if (m.seq && m.seq <= __NS.lastSeq) __NS.dup++;
+          else {
+            if (m.seq) __NS.lastSeq = m.seq;
+            try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @room'; }
+          }
         }
         updateNetTag();
         if (m.p === 'ready') renderLobby(m.cd || 0);
@@ -4599,7 +4721,12 @@ const Net = (function(){
         setStat('房 ' + roomCode + '（Supabase）· 你係玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
       }
       else if (!cities.length){ syncPicks(); init(); }
-      try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @state'; }
+      /* 快照序號去重：P2P + Supabase 雙路重複到達、或者舊封包遲到都唔會覆蓋新狀態 */
+      if (m.seq && m.seq <= __NS.lastSeq){ __NS.dup++; }
+      else {
+        if (m.seq) __NS.lastSeq = m.seq;
+        try { applySnapshot(m.s); } catch (e){ window.__snapErr = String(e) + ' @state'; }
+      }
     } else if (m.t === 'ev'){
       if (m.k === 'alert') alertMe(m.msg); else if (m.k === 'say') say(m.msg);
       else if (m.k === 'fx'){ try {
@@ -4626,6 +4753,7 @@ const Net = (function(){
     if (!peers.length) return;
     peers.sort(function(a, b){ return (a.ts - b.ts) || (a.cid < b.cid ? -1 : 1); });
     const hostP = peers[0];
+    hostCid = hostP.cid || '';
     /* slot 所有權：同一 slot 由最早加入嘅人擁有，遲嘅自動讓位 */
     const owner = {}, ownerTs = {};
     peers.forEach(function(p){
@@ -4692,7 +4820,7 @@ const Net = (function(){
     const now = performance.now();
     if (!force && now - roomBeat < 1200) return;
     roomBeat = now;
-    send({ t: 'room', n: chosenPlayers, p: phase, s: buildSnapshot(), names: lobbyNamesArr(), cd: Math.ceil(lobbyT) });
+    send({ t: 'room', seq: ++__NS.seq, n: chosenPlayers, p: phase, s: buildSnapshot(), names: lobbyNamesArr(), cd: Math.ceil(lobbyT) });
   }
   let lastRetry = performance.now();
   function connectSupa(reconnect){
@@ -4842,7 +4970,7 @@ const Net = (function(){
         presence: chan ? chan.presenceState() : null,
         ns: { sendPerSec: +( __NS.s / t).toFixed(1), recvPerSec: +(__NS.r / t).toFixed(1),
               sendKBps: +(__NS.sb / t / 1024).toFixed(1), recvKBps: +(__NS.rb / t / 1024).toFixed(1),
-              rtt: __NS.rtt, syncN: __NS.syncN, p2p: rtcCount() } };
+              rtt: __NS.rtt, syncN: __NS.syncN, p2p: rtcCount(), seq: __NS.seq, dup: __NS.dup } };
     },
     tick: function(now){
     lobbyTick(now); autoTick(now);
@@ -4856,18 +4984,19 @@ const Net = (function(){
       lastRetry = now; connect(roomCode, true);
     }
     if (mode === 'supa'){
+      /* 房主每 3 秒檢查 P2P：有 peer 靜靜斷咗（手機轉網）就自動重新握手，唔會永遠跌落 Supabase 慢速後備 */
+      if (netRole === 'host' && now - (__NS.rtcChk || 0) > 3000){ __NS.rtcChk = now; rtcSyncPeers(true); }
       if (netRole === 'host' && (phase === 'play' || phase === 'count')){
-        /* 流量優化：兵越多快照越大，自動降低頻率（guest 有插值補位） */
-        /* P2P 直連幾乎零成本：快照加密到 80ms，guest 跟手度大幅提升；未直連先回落 Supabase 節流 */
-        const iv = rtcCount() ? (entities.length > 400 ? 140 : 80)
+        /* 單位串瘦身咗 + guest 有插值：兵多時只輕微放慢；P2P 走不可靠通道零重傳成本 */
+        const iv = rtcCount() ? (entities.length > 700 ? 170 : entities.length > 420 ? 140 : entities.length > 260 ? 110 : entities.length > 120 ? 90 : 75)
           : (entities.length > 350 ? 850 : entities.length > 150 ? 560 : entities.length > 50 ? 360 : 240);
-        if (now - beat > iv){ beat = now; send({ t: 'state', s: buildSnapshot(), n: chosenPlayers }); }
+        if (now - beat > iv){ beat = now; send({ t: 'state', seq: ++__NS.seq, s: buildSnapshot(), n: chosenPlayers }); }
       }
       return;
     }
     if (netRole === 'host' && phase === 'play'){
       const iv = entities.length > 350 ? 520 : entities.length > 150 ? 340 : entities.length > 50 ? 220 : 120;
-      if (now - beat > iv){ beat = now; send({ t: 'state', s: buildSnapshot() }); }
+      if (now - beat > iv){ beat = now; send({ t: 'state', seq: ++__NS.seq, s: buildSnapshot() }); }
     }
   }};
 })();
@@ -5021,20 +5150,10 @@ function loop(now){
     lastT = now;
     __pmark('gap');
     if (phase === 'count' && netRole !== 'guest') tickCountdown(dt);
-    window.__curStage = 'hold';
-    if (hold){
-      if (phase !== 'play') hold = null;
-      else if (trySpawnCard(hold.k)){
-        hold.el.classList.remove('hit'); void hold.el.offsetWidth; hold.el.classList.add('hit');
-      }
-    }
     window.__curStage = 'update';
     if (phase === 'play' && netRole !== 'guest') update(dt, now);
     else if (netRole === 'guest'){
       window.__curStage = 'guestSkills'; updateSkills(dt);
-      window.__curStage = 'syncHud'; syncHud();
-      window.__curStage = 'updateCards'; updateCards();
-      window.__curStage = 'updatePill'; updatePill();
     }
     __pmark('update');
     window.__curStage = 'netTick'; Net.tick(now);
