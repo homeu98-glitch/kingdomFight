@@ -1,0 +1,12 @@
+{
+  "name": "kingdom-fight",
+  "version": "1.0.0",
+  "private": true,
+  "description": "王國大亂鬥 3D - multiplayer room sync server (zero-dependency Node WebSocket)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

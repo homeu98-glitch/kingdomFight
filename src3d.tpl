@@ -162,6 +162,16 @@
   }
   #netTag.show{display:block}
   .netrow{display:flex;gap:6px;align-items:center;margin-top:12px;font-size:11.5px;font-weight:800;color:#d5e0f5;white-space:nowrap}
+  .netrow.srow{margin-top:7px}
+  .netrow.srow span{font-size:10.5px;color:#8fa3c8}
+  .netrow.srow input{
+    flex:1;min-width:0;height:29px;border-radius:8px;border:2px solid #0c111c;background:#101724;color:#cfe0ff;
+    font-family:inherit;font-size:10px;font-weight:700;letter-spacing:0;padding:0 6px;
+  }
+  .netrow.srow button{
+    margin-top:0;width:auto;padding:0 10px;height:29px;font-size:10.5px;letter-spacing:1px;border-radius:8px;
+    background:linear-gradient(180deg,#48b881,#1e7a4f);color:#fff;box-shadow:0 3px 0 #12432a;
+  }
   .netrow input{
     flex:1;min-width:0;height:34px;border-radius:9px;border:2px solid #0c111c;background:#121a2a;color:#fff;
     font-family:inherit;font-size:13px;font-weight:900;letter-spacing:2px;text-transform:uppercase;padding:0 9px;
@@ -425,6 +435,7 @@
         <div class="rule"><span class="ri">5</span><div><b>多人同房</b>　輸入同一房號（或開網址加 <b>?room=房號</b>）即可 6–10 人即時同步；未坐滿由 AI 補位。主城 50 血、城堡 22 血</div></div>
       </div>
       <div class="netrow"><span>多人房號</span><input id="roomIn" maxlength="8" placeholder="留空＝單機" autocomplete="off"><button id="netJoin">連線</button></div>
+      <div class="netrow srow"><span>Supabase</span><input id="sbUrl" placeholder="https://xxx.supabase.co" autocomplete="off"><input id="sbKey" placeholder="anon key" autocomplete="off"><button id="sbSave">存</button></div>
       <div id="netStat"></div>
       <button id="ready">準備開戰</button>
     </div>
@@ -444,6 +455,7 @@
   </div>
 </div>
 
+<script>//__SUPA_UMD__</script>
 <script type="module">
 /* Three.js r149 ES module：以 Blob URL 動態 import，保留單檔 + file:// 可直開 */
 const __THREE_SRC__ = //__THREE_MODULE__;
@@ -3307,7 +3319,7 @@ function buildSnapshot(){
   const sk = SKs.map(function(s){ return s ? [s.sprint.cd, s.sprint.active, s.guard.cd, s.guard.active] : [0, 0, 0, 0]; });
   const el = elites.map(function(e){ return e ? [e.charge, e.ready ? 1 : 0] : [0, 0]; });
   return { p: phase, e: +elapsed.toFixed(2), tl: +timeLeft.toFixed(2), c: cs, g: gs, u: us, sk: sk, el: el,
-           end: endInfo, st: [stats.spawns, stats.holds, stats.kills, stats.captures] };
+           cd: countShown, end: endInfo, st: [stats.spawns, stats.holds, stats.kills, stats.captures] };
 }
 
 function applySnapshot(s){
@@ -3393,6 +3405,7 @@ function applySnapshot(s){
     $('start').classList.add('hide'); $('count').classList.add('hide'); $('over').classList.add('hide');
   } else if (s.p === 'count'){
     $('start').classList.add('hide'); $('over').classList.add('hide'); $('count').classList.remove('hide');
+    if (s.cd){ countShown = s.cd; $('countTxt').textContent = s.cd; }
   } else if (s.p === 'end' && prevPhase !== 'end' && !over){
     const rc = endInfo ? endInfo.reason : 'time', kl = endInfo ? endInfo.killer : -1;
     $('count').classList.add('hide');
@@ -3403,7 +3416,23 @@ function applySnapshot(s){
 
 const Net = (function(){
   let ws = null, beat = 0;
-  function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  let mode = 'ws';                    // 'ws' = 本機 server.js | 'supa' = Supabase Realtime
+  let sb = null, chan = null;
+  const myCid = 'c' + Math.random().toString(36).slice(2, 9);
+  let myTs = 0;                       // 加入時間（房主選舉用，最早＝房主）
+  let roomBeat = 0;
+  const SBCFG = { url: '', key: '' };
+  function loadSBCFG(){
+    const u = (localStorage.getItem('kfd_sbUrl') || '').trim().replace(/\/+$/, '');
+    const k = (localStorage.getItem('kfd_sbKey') || '').trim();
+    SBCFG.url = u; SBCFG.key = k;
+    return !!(u && k);
+  }
+  function send(o){
+    if (mode === 'supa'){
+      if (chan && chan.state === 'joined') chan.send({ type: 'broadcast', event: 'msg', payload: o });
+    } else if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+  }
   function onMsg(m){
     if (m.t === 'welcome'){
       mySlot = m.slot;
@@ -3422,6 +3451,13 @@ const Net = (function(){
       updateNetTag();
       if (netRole === 'host') setStat('房 ' + roomCode + ' · 房主 · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
       else setStat('房 ' + roomCode + ' · 玩家 ' + mySlot + ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人');
+    } else if (m.t === 'room'){
+      /* Supabase 房主廣播房間狀態（有新玩家／房主遷移時） */
+      if (netRole !== 'host'){
+        if (m.n && m.n !== chosenPlayers){ chosenPlayers = m.n; syncPicks(); init(); }
+        if (m.s && m.p && m.p !== 'ready') applySnapshot(m.s);
+        updateNetTag();
+      }
     } else if (m.t === 'cmd' && netRole === 'host'){
       runCmd(m.c, m.from);
     } else if (m.t === 'state' && netRole === 'guest'){
@@ -3432,9 +3468,80 @@ const Net = (function(){
       setStat('⚠ ' + m.msg);
     }
   }
+  /* ---- Supabase Realtime：presence 房主選舉＋slot 分配 ---- */
+  function supaSync(){
+    if (!chan || !myTs) return;
+    const st = chan.presenceState();
+    const peers = [];
+    for (const k in st){
+      const a = st[k];
+      if (a && a.length) peers.push(a[a.length - 1]);
+    }
+    if (!peers.length) return;
+    peers.sort(function(a, b){ return (a.ts - b.ts) || (a.cid < b.cid ? -1 : 1); });
+    const hostP = peers[0];
+    /* slot 所有權：同一 slot 由最早加入嘅人擁有，遲嘅自動讓位 */
+    const owner = {}, ownerTs = {};
+    peers.forEach(function(p){
+      const s = typeof p.slot === 'number' ? p.slot : -1;
+      if (s < 0 || s >= 12) return;
+      if (owner[s] === undefined || p.ts < ownerTs[s]){ owner[s] = p.cid; ownerTs[s] = p.ts; }
+    });
+    let slot = mySlot;
+    if (slot < 0 || (owner[slot] !== undefined && owner[slot] !== myCid)){
+      slot = 0;
+      while (slot < 12 && owner[slot] !== undefined) slot++;
+    }
+    const prevRole = netRole;
+    netRole = (hostP.cid === myCid) ? 'host' : 'guest';
+    mySlot = slot;
+    humanSlots = {};
+    peers.forEach(function(p){ if (typeof p.slot === 'number' && p.slot >= 0) humanSlots[p.slot] = true; });
+    humanSlots[mySlot] = true;
+    for (const s in humanSlots) if (cities[+s]) cities[+s].rate = PLAYER_RATE;
+    chan.track({ cid: myCid, ts: myTs, slot: mySlot, n: chosenPlayers });
+    updateNetTag();
+    setStat('房 ' + roomCode + '（Supabase）· ' + (netRole === 'host' ? '你係房主' : '你係玩家 ' + mySlot) +
+      ' · ' + Object.keys(humanSlots).length + '/' + chosenPlayers + ' 人' + (netRole === 'host' ? '' : '（等房主開戰）'));
+    if (netRole === 'host' && (prevRole !== 'host' || peers.length > 1)) supaAnnounce(prevRole !== 'host');
+  }
+  function supaAnnounce(force){
+    if (mode !== 'supa' || netRole !== 'host' || !chan) return;
+    const now = performance.now();
+    if (!force && now - roomBeat < 1200) return;
+    roomBeat = now;
+    send({ t: 'room', n: chosenPlayers, p: phase, s: buildSnapshot() });
+  }
+  function connectSupa(){
+    if (!window.supabase){ setStat('⚠ Supabase SDK 未載入'); return false; }
+    mode = 'supa';
+    if (ws){ try { ws.close(); } catch (e) {} ws = null; }
+    if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
+    if (!sb) sb = window.supabase.createClient(SBCFG.url, SBCFG.key, { realtime: { params: { eventsPerSecond: 20 } } });
+    setStat('連接 Supabase 房 ' + roomCode + '…');
+    myTs = Date.now();
+    netRole = 'offline'; mySlot = -1; humanSlots = {};
+    chan = sb.channel('kfd_' + roomCode, { config: { broadcast: { self: false }, presence: { key: myCid } } });
+    chan
+      .on('broadcast', { event: 'msg' }, function(m){ if (m && m.payload) onMsg(m.payload); })
+      .on('presence', { event: 'join' }, function(){ supaSync(); supaAnnounce(false); })
+      .on('presence', { event: 'leave' }, function(){ supaSync(); supaAnnounce(false); })
+      .on('presence', { event: 'sync' }, supaSync)
+      .subscribe(function(status){
+        if (status === 'SUBSCRIBED') supaSync();
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'){
+          setStat('⚠ Supabase 連線失敗：檢查 URL／anon key，同埋專案要啟用 Realtime');
+        }
+      });
+    return true;
+  }
   function connect(room){
     roomCode = String(room || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (!roomCode){ setStat('請輸入房號'); return; }
+    if (loadSBCFG()){ connectSupa(); return; }
+    /* ---- fallback：本機／relay WebSocket ---- */
+    mode = 'ws';
+    if (chan){ try { sb.removeChannel(chan); } catch (e) {} chan = null; }
     if (ws){ try { ws.close(); } catch (e) {} }
     const override = new URLSearchParams(location.search).get('ws');
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -3453,7 +3560,7 @@ const Net = (function(){
     ws.onerror = function(){
       const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(location.hostname);
       if (!override && !isLocal){
-        setStat('⚠ 呢個網址係靜態版，唔帶同步伺服器。本機行 node server.js 後開 http://localhost:8787/?room=' + roomCode + '，或喺網址加 ?ws= 指向 relay');
+        setStat('⚠ 靜態網址冇同步伺服器。喺下面填 Supabase URL／anon key 用 Realtime，或本機行 node server.js 開 localhost:8787');
       } else if (override){
         setStat('⚠ 連唔到 relay ' + base + '，請確認 relay 已啟動');
       } else {
@@ -3462,12 +3569,30 @@ const Net = (function(){
     };
   }
   return { send: send, connect: connect, onMsg: onMsg, tick: function(now){
+    if (mode === 'supa'){
+      if (netRole === 'host' && (phase === 'play' || phase === 'count') && now - beat > 200){
+        beat = now; send({ t: 'state', s: buildSnapshot() });
+      }
+      return;
+    }
     if (netRole === 'host' && phase === 'play' && now - beat > 90){ beat = now; send({ t: 'state', s: buildSnapshot() }); }
   }};
 })();
 
 const QP = new URLSearchParams(location.search);
 $('roomIn').value = QP.get('room') || '';
+(function(){
+  const u = (QP.get('supa') || '').trim(), k = (QP.get('sbkey') || '').trim();
+  if (u){ localStorage.setItem('kfd_sbUrl', u); localStorage.setItem('kfd_sbKey', k); }
+  $('sbUrl').value = localStorage.getItem('kfd_sbUrl') || '';
+  $('sbKey').value = localStorage.getItem('kfd_sbKey') || '';
+})();
+$('sbSave').addEventListener('click', function(){
+  Snd.ensure(); Snd.click();
+  const u = $('sbUrl').value.trim().replace(/\/+$/, ''), k = $('sbKey').value.trim();
+  if (u){ localStorage.setItem('kfd_sbUrl', u); localStorage.setItem('kfd_sbKey', k); setStat('已儲存 Supabase 設定 · 連線將用 Realtime'); }
+  else { localStorage.removeItem('kfd_sbUrl'); localStorage.removeItem('kfd_sbKey'); setStat('已清除 Supabase 設定（用本機 WS）'); }
+});
 $('netJoin').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
   const v = $('roomIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'ROOM1';
