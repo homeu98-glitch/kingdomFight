@@ -142,6 +142,11 @@ server.on('upgrade', (req, socket) => {
       broadcast(r, { t: 'state', s: m.s }, slot);
     } else if (m.t === 'ev') {
       broadcast(r, m, slot);
+    } else if (m.t === 'hello') {
+      broadcast(r, m, slot);
+    } else if (m.t === 'lobby') {
+      if (slot !== r.host) return;
+      broadcast(r, m, slot);
     }
   }, () => {
     r.clients.delete(slot);
