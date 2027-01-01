@@ -139,7 +139,7 @@ server.on('upgrade', (req, socket) => {
       if (slot !== r.host) return;
       r.lastState = m.s;
       if (m.s && m.s.p) r.phase = m.s.p;
-      broadcast(r, { t: 'state', s: m.s }, slot);
+      broadcast(r, { t: 'state', s: m.s, n: m.n, seq: m.seq, asg: m.asg }, slot);
     } else if (m.t === 'ev') {
       broadcast(r, m, slot);
     } else if (m.t === 'hello') {

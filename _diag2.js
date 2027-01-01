@@ -48,11 +48,12 @@ function waitPort(url, tries){
     await A.evaluate(() => { for (let i = 0; i < 55; i++) window.__CMD({ c: 'spawn', k: 'sword' }); });
     await A.waitForTimeout(1500);
     const cnt = await A.evaluate(() => window.__TROOPS(window.__G().mySlot, 'sword'));
-    console.log('sword troops on host:', cnt, '| mergeBar html len:', (await A.evaluate(() => document.getElementById('mergeBar').innerHTML.length)));
+    console.log('sword troops on host:', cnt);
 
-    // 合成
-    await A.evaluate(() => window.__CMD({ c: 'merge', k: 'sword' }));
-    await A.waitForTimeout(1200);
+    // 進化：補 20 劍士觸發 1.5 秒自動變身高級兵
+    await A.evaluate(() => window.__CMD({ c: 'evoForce', k: 'sword', tier: 1 }));
+    await A.waitForTimeout(2400);
+    console.log('tiers on host after evo:', JSON.stringify(await A.evaluate(() => window.__TIERS(window.__G().mySlot))));
     const giantA = await A.evaluate(() => window.__GIANTS());
     console.log('giants on host:', JSON.stringify(giantA));
 
