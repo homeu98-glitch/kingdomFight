@@ -3422,9 +3422,12 @@ const Net = (function(){
   let myTs = 0;                       // 加入時間（房主選舉用，最早＝房主）
   let roomBeat = 0;
   const SBCFG = { url: '', key: '' };
+  const SB_DEF_URL = 'https://ojekjtougpusayvbemmm.supabase.co';
+  const SB_DEF_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qZWtqdG91Z3B1c2F5dmJlbW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MzQ2NTAsImV4cCI6MjExNDMxMDY1MH0.kvQuZueNkTXeAXp9NMiUqPC-5dwC6XP9wHDmSC9YnIc';
   function loadSBCFG(){
-    const u = (localStorage.getItem('kfd_sbUrl') || '').trim().replace(/\/+$/, '');
-    const k = (localStorage.getItem('kfd_sbKey') || '').trim();
+    if (localStorage.getItem('kfd_sbOff') === '1'){ SBCFG.url = ''; SBCFG.key = ''; return false; }
+    const u = (localStorage.getItem('kfd_sbUrl') || SB_DEF_URL).trim().replace(/\/+$/, '');
+    const k = (localStorage.getItem('kfd_sbKey') || SB_DEF_KEY).trim();
     SBCFG.url = u; SBCFG.key = k;
     return !!(u && k);
   }
@@ -3568,7 +3571,7 @@ const Net = (function(){
       }
     };
   }
-  return { send: send, connect: connect, onMsg: onMsg, tick: function(now){
+  return { send: send, connect: connect, onMsg: onMsg, SB_DEF_URL: SB_DEF_URL, SB_DEF_KEY: SB_DEF_KEY, tick: function(now){
     if (mode === 'supa'){
       if (netRole === 'host' && (phase === 'play' || phase === 'count') && now - beat > 200){
         beat = now; send({ t: 'state', s: buildSnapshot() });
@@ -3584,14 +3587,14 @@ $('roomIn').value = QP.get('room') || '';
 (function(){
   const u = (QP.get('supa') || '').trim(), k = (QP.get('sbkey') || '').trim();
   if (u){ localStorage.setItem('kfd_sbUrl', u); localStorage.setItem('kfd_sbKey', k); }
-  $('sbUrl').value = localStorage.getItem('kfd_sbUrl') || '';
-  $('sbKey').value = localStorage.getItem('kfd_sbKey') || '';
+  $('sbUrl').value = localStorage.getItem('kfd_sbUrl') || Net.SB_DEF_URL || '';
+  $('sbKey').value = localStorage.getItem('kfd_sbKey') || Net.SB_DEF_KEY || '';
 })();
 $('sbSave').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
   const u = $('sbUrl').value.trim().replace(/\/+$/, ''), k = $('sbKey').value.trim();
-  if (u){ localStorage.setItem('kfd_sbUrl', u); localStorage.setItem('kfd_sbKey', k); setStat('已儲存 Supabase 設定 · 連線將用 Realtime'); }
-  else { localStorage.removeItem('kfd_sbUrl'); localStorage.removeItem('kfd_sbKey'); setStat('已清除 Supabase 設定（用本機 WS）'); }
+  if (u){ localStorage.setItem('kfd_sbUrl', u); localStorage.setItem('kfd_sbKey', k); localStorage.removeItem('kfd_sbOff'); setStat('已儲存 Supabase 設定 · 連線將用 Realtime'); }
+  else { localStorage.removeItem('kfd_sbUrl'); localStorage.removeItem('kfd_sbKey'); localStorage.setItem('kfd_sbOff', '1'); setStat('已清除 Supabase 設定（用本機 WS）'); }
 });
 $('netJoin').addEventListener('click', function(){
   Snd.ensure(); Snd.click();
