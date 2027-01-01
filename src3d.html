@@ -518,8 +518,9 @@ let N = 10, R = 10.20, FIT_HALF_W = 12.50, LAY = [], NLAY = [], SC = DIST;
 function buildLayout(n){
   N = n;
   R = (n === 10 ? 5.10 : 3.90) * DIST;
-  FIT_HALF_W = (n === 10 ? 6.25 : 4.62) * DIST;
-  SC = DIST;
+  /* 預設視野維持返 v19 手感（絕對單位），唔跟地圖 ×3 放大 — 想睇遠啲用雙指縮放 */
+  FIT_HALF_W = (n === 10 ? 6.25 : 4.62) * 2.0;
+  SC = 2.0;                               /* 地面元素／tap 半徑保持兵團尺度 */
   LAY = []; NLAY = [];
   for (let i = 0; i < n; i++){
     const a = Math.PI / 2 + i * Math.PI * 2 / n;
@@ -765,8 +766,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPre
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbfe9f9);
-scene.fog = new THREE.Fog(0xbfe9f9, 36, 80);
-const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 90);
+scene.fog = new THREE.Fog(0xbfe9f9, 60, 170);
+const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 240);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x86c9a0, 0.66));
 const sun = new THREE.DirectionalLight(0xffffff, 0.46);
 sun.position.set(5, 11, 6);
@@ -774,7 +775,7 @@ scene.add(sun);
 
 /* ---- 鏡頭：手指 pinch 縮放（或用滾輪）、單指任意拖動；冇 +/- 掣 ---- */
 const CAM_Y = 11.0, CAM_Z = 9.3;
-const ZOOM_MIN = 0.72, ZOOM_MAX = 4.6;
+const ZOOM_MIN = 0.40, ZOOM_MAX = 4.6;
 const cam = { x: 0, z: 0, zoom: 1 };
 const CAM_LEN = Math.hypot(CAM_Y, CAM_Z);
 const CAM_DY = CAM_Y / CAM_LEN, CAM_DZ = CAM_Z / CAM_LEN;
@@ -799,7 +800,7 @@ function applyCamera(){
 /* ================= 競技場地面（canvas 貼圖：棋盤草地 + 泥路 + 塔前廣場） ================= */
 let ARENA = 2 * R + 24;
 function makeArenaTexture(){
-  const S = 1024, c = document.createElement('canvas');
+  const S = 2048, c = document.createElement('canvas');
   c.width = S; c.height = S;
   const g = c.getContext('2d');
   const P = S / ARENA;
@@ -1006,18 +1007,19 @@ function unitGeo(typeKey, hex){
   return geo;
 }
 
-/* 天空雲 */
+/* 天空雲（跟地圖 ×3 放大散開，高空俯視先有雲海效果） */
 const clouds = [];
 (function(){
+  const CMF = R / 10.2;                   /* 地圖放大倍數 */
   const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false });
   const sg = new THREE.SphereGeometry(1, 8, 6);
-  for (let i = 0; i < 5; i++){
+  for (let i = 0; i < 9; i++){
     const g = new THREE.Group();
     [[0,0,0,0.95],[0.82,0.08,0.05,0.68],[-0.78,0.04,-0.08,0.62],[0.3,-0.1,0.2,0.55]].forEach(function(p){
       const m = new THREE.Mesh(sg, cm); m.position.set(p[0], p[1], p[2]); m.scale.setScalar(p[3]); g.add(m);
     });
-    g.scale.setScalar(0.8);
-    g.position.set(-12 + i * 5 + Math.random() * 1.5, 7.2 + Math.random() * 1.4, -12 + Math.random() * 3);
+    g.scale.setScalar(0.8 * CMF);
+    g.position.set((-14 + i * 3.6 + Math.random() * 2) * CMF, 7.2 + Math.random() * 1.4, (-14 + Math.random() * 28) * CMF);
     scene.add(g);
     clouds.push({ g: g, v: 0.05 + Math.random() * 0.05 });
   }
@@ -2767,8 +2769,8 @@ function updateVisuals(dt, now){
 
   for (let i = 0; i < clouds.length; i++){
     const c = clouds[i];
-    c.g.position.x += c.v * dt;
-    if (c.g.position.x > 13) c.g.position.x = -13;
+    c.g.position.x += c.v * dt * (R / 10.2);
+    if (c.g.position.x > 13 * (R / 10.2)) c.g.position.x = -13 * (R / 10.2);
   }
 }
 
