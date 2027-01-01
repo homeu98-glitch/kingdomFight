@@ -165,7 +165,6 @@
   }
   .sk{flex:none !important;width:52px !important;height:52px !important;min-height:52px !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;position:relative;line-height:1}
   @media (max-width:430px){ .hud-mid .lbl{display:none} .hud-mid .rate{display:none} .ttl{font-size:11px} }
-  .sk#skMagic.on{filter:brightness(1.2);box-shadow:0 4px 0 #1a120c,0 0 14px rgba(210,160,255,.7)}
   .actBtn.off{filter:grayscale(1) brightness(.6)}
   .sk.off{filter:grayscale(1) brightness(.55) !important;opacity:.85}
   .tool.dis{filter:grayscale(1) brightness(.58);opacity:.72}
@@ -174,6 +173,17 @@
   #skTower.on{filter:brightness(1.2);box-shadow:0 4px 0 #1a120c,0 0 14px rgba(255,196,80,.85)}
   #towerCostTag{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:900;
     background:rgba(14,18,28,.92);color:#ffd166;border-radius:7px;padding:0 4px;line-height:14px;white-space:nowrap;pointer-events:none}
+  #skWall{font-size:23px;background:linear-gradient(180deg,#cfd6e0,#7a8699)}
+  #skWall.on{filter:brightness(1.2);box-shadow:0 4px 0 #1a120c,0 0 14px rgba(210,225,255,.85)}
+  #wallCostTag{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:900;
+    background:rgba(14,18,28,.92);color:#dbe6fb;border-radius:7px;padding:0 4px;line-height:14px;white-space:nowrap;pointer-events:none}
+  #towerPanel .deckBox{max-width:340px}
+  #towerStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  #towerStats div{background:rgba(255,255,255,.07);border-radius:9px;padding:7px 9px;font-size:12px;font-weight:800;color:#e7eefc}
+  #towerStats b{color:#ffd166}
+  #towerUpgBtn{margin-top:11px !important;padding:11px 0 !important;font-size:14px !important;
+    background:linear-gradient(180deg,#ffe27a,#e59f24) !important;color:#332000 !important}
+  #towerUpgBtn.dis{filter:grayscale(1) brightness(.58)}
   #skills{margin-top:0}
 
   /* ===== Clash Royale 法術卡手牌 ===== */
@@ -219,7 +229,7 @@
   #cardGhost .gNm{display:block;font-size:11px;font-weight:900;color:#fff;margin-top:3px;text-shadow:0 2px 0 #000}
 
   /* 牌庫 & 兵種升級彈層 */
-  #deckPanel,#upgPanel{z-index:14;background:rgba(6,10,20,.82)}
+  #upgPanel,#towerPanel{z-index:14;background:rgba(6,10,20,.82)}
   .deckBox{padding:14px 13px 14px}
   .deckHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:18px;font-weight:900;color:#ffe066}
   .deckCloseBtn{width:38px !important;height:38px;min-height:38px !important;margin-top:0 !important;padding:0 !important;border-radius:10px !important;
@@ -244,7 +254,6 @@
   .libCard .lcStars{font-size:9px;color:#ffe066;display:block}
   .libCard .lcDesc{font-size:9.5px;font-weight:700;color:#f1e8d8;display:block;line-height:1.25;margin-top:3px;letter-spacing:0}
   .libCard.inHand{box-shadow:0 0 0 3px #5ef29b,0 3px 0 #0c0805 !important}
-  #deckShuffle{margin-top:11px !important;padding:11px 0 !important;font-size:14px !important}
 
   /* 兵種升級卡（舊 SVG 卡面原封搬入彈層） */
   #upgGold{text-align:center;font-size:13px;font-weight:900;color:#ffd166;margin-top:7px}
@@ -488,12 +497,13 @@
   #autoBtn{background:linear-gradient(180deg,#9db9ff,#4a6fe3);color:#0c1b46;box-shadow:0 3px 0 #16337e}
 
   #ticker{
-    position:absolute;left:10px;right:10px;top:66px;z-index:2;
-    background:rgba(14,20,32,.82);border:2px solid rgba(0,0,0,.35);border-radius:12px;
-    padding:6px 11px;font-size:12px;font-weight:700;color:#eaf1ff;line-height:1.4;opacity:0;transform:translateY(-6px);
+    position:absolute;left:50%;top:62px;z-index:3;
+    max-width:min(92%,430px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    background:rgba(14,20,32,.86);border:2px solid rgba(0,0,0,.35);border-radius:999px;
+    padding:5px 14px;font-size:11.5px;font-weight:800;color:#eaf1ff;line-height:1.35;opacity:0;transform:translate(-50%,-6px);
     transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 2px 0 rgba(0,0,0,.25);
   }
-  #ticker.show{opacity:1;transform:none}
+  #ticker.show{opacity:1;transform:translate(-50%,0)}
   #ticker b{color:#ffd166}
 
   #pill{
@@ -683,9 +693,9 @@
       <button class="tool" id="bForm" title="切換陣型：突擊 / 方陣 / 散兵">⚔ 突擊</button>
     </div>
     <div id="skills">
-      <button class="sk" id="skTower" title="建防衛箭塔：自動射擊走近嘅敵兵">🗼<small id="towerCostTag">20💰</small></button>
+      <button class="sk" id="skTower" title="建防衛箭塔（只可起喺自己城堡範圍內，可升級）">🗼<small id="towerCostTag">20💰</small></button>
+      <button class="sk" id="skWall" title="建城牆：擋住敵兵，可起喺自己城堡範圍內">🧱<small id="wallCostTag">8💰</small></button>
       <button class="sk" id="skUpg" title="兵種升級"><span>⬆</span><small style="position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:900;background:rgba(14,18,28,.92);color:#ffe27a;border-radius:7px;padding:0 4px;line-height:14px;white-space:nowrap;pointer-events:none">升級</small></button>
-      <button class="sk" id="skMagic" title="法術牌庫（13 張卡換卡）"><span>🃏</span><small style="position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:900;background:rgba(14,18,28,.92);color:#ffe27a;border-radius:7px;padding:0 4px;line-height:14px;white-space:nowrap;pointer-events:none">牌庫</small></button>
       <div id="magicMenu" class="hide"></div>
     </div>
     <button id="superUltBtn" class="hide" type="button"><span class="suIcon">❄️</span><span><b>超級大招</b><small>只傷敵人 · 撳我發動！</small></span></button>
@@ -722,12 +732,12 @@
         <div class="rule"><span class="ri">2</span><div><b>一撳成團／分兵</b>　<b>★全選</b> 拉晒成一團（長按召集返城）；選中兵團撳 <b>✂分兵</b> 按兵種拆做 3 隊，分頭包抄</div></div>
         <div class="rule"><span class="ri">3</span><div><b>💰 執幣建塔升級</b>　小兵陣亡會<b>爆金幣落地</b>，兵行過去就執到（任何人嘅兵都執得！），佔城再爆 <b>5 個金幣</b>！右側 <b>🗼</b> 建箭塔、<b>⬆</b> 升級兵種</div></div>
         <div class="rule"><span class="ri">4</span><div><b>⚡ 賽亞人進化</b>　同一兵團入面同款兵滿 <b>20 隻</b>會自動 1.5 秒金光變身合成 1 隻<b>高級大兵</b>；再儲滿 <b>5 隻高級大兵</b>合成 1 隻<b>終極神兵</b>！</div></div>
-        <div class="rule"><span class="ri">5</span><div><b>🃏 拖卡法術＋超級大招</b>　底部 <b>4 張法術卡直接拖落場地</b>（🃏牌庫換 13 款卡）；<b>每 1 分鐘</b>隨機 1 人抽中全圖超級大招，<b>只影響別人</b>！</div></div>
+        <div class="rule"><span class="ri">5</span><div><b>🃏 拖卡法術＋超級大招</b>　底部 <b>4 張法術卡直接拖落場地</b>（用完自動隨機補新卡）；<b>每 1 分鐘</b>隨機 1 人抽中全圖超級大招，<b>只影響別人</b>！</div></div>
         <div class="rule"><span class="ri">6</span><div><b>指揮與陣型</b>　撳兵團再<b>撳目的地／敵城</b>；<b>⚔</b> 掣切換突擊／方陣／散兵；克制劍&gt;弓&gt;槍&gt;劍</div></div>
         <div class="rule"><span class="ri">7</span><div><b>🛸 怪事連連・計分</b>　隨機 UFO 吸人傳送、殭屍咬兵、隕石雨、龍捲風、暴走小黃雞生金蛋！<b>時間到未分勝負就比殺敵數</b>（法術同塔都唔傷城堡血）</div></div>
       </div>
       <div class="netrow"><span>多人房號</span><input id="roomIn" maxlength="8" placeholder="留空＝單機" autocomplete="off"><button id="netJoin">連線</button></div>
-      <div class="netrow srow"><span>Supabase</span><input id="sbUrl" placeholder="https://xxx.supabase.co" autocomplete="off"><input id="sbKey" placeholder="anon key" autocomplete="off"><button id="sbSave">存</button></div>
+      <div class="netrow srow hide"><span>Supabase</span><input id="sbUrl" placeholder="https://xxx.supabase.co" autocomplete="off"><input id="sbKey" placeholder="anon key" autocomplete="off"><button id="sbSave">存</button></div>
       <div id="netStat"></div>
       <button id="ready">準備開戰</button>
     </div>
@@ -753,14 +763,12 @@
     </div>
   </div>
 
-  <div id="deckPanel" class="ovl hide">
+  <div id="towerPanel" class="ovl hide">
     <div class="sheet deckBox">
-      <div class="deckHead"><span>🃏 法術牌庫（13 張）</span><button class="deckCloseBtn" id="deckClose" type="button">✕</button></div>
-      <div class="deckSub">先撳上面手牌格 <b>1–4</b> 揀位置，再撳下面任意卡換入。戰鬥時<b>直接由卡片拖落場地</b>就放到！</div>
-      <div id="deckSlots"></div>
-      <div class="rarLegend"><span style="color:#d3dceb">普通</span><span style="color:#ffb45e">稀有</span><span style="color:#dca6ff">史詩</span><span style="color:#ffe873">傳奇</span><span>💰 越強越貴</span></div>
-      <div id="deckGrid"></div>
-      <button id="deckShuffle" type="button">🎲 隨機洗牌（換一手新卡）</button>
+      <div class="deckHead"><span>🗼 箭塔</span><button class="deckCloseBtn" id="towerClose" type="button">✕</button></div>
+      <div class="deckSub" id="towerLvTxt">Lv1 防衛箭塔</div>
+      <div id="towerStats"></div>
+      <button id="towerUpgBtn" type="button">⬆ 升級</button>
     </div>
   </div>
 
@@ -769,6 +777,7 @@
       <div class="deckHead"><span>⬆ 兵種升級</span><button class="deckCloseBtn" id="upgClose" type="button">✕</button></div>
       <div class="deckSub">撳下面卡片即買一級升級（自動揀該兵種最低級、最平嘅攻／防／速），已存在嘅同款兵即刻變強！</div>
       <div id="upgGold">💰 0</div>
+      <div id="upgStatInfo" style="text-align:center;font-size:11.5px;color:#cfe0ff;line-height:1.5"></div>
       <div class="cards" id="upgCards">
 <button class="card" data-t="sword">
         <span class="art"><svg viewBox="0 0 64 64">
@@ -917,10 +926,10 @@ const FORMS = [
 const PROD = { sword: 0.455, arch: 0.455, pike: 0.455 };  /* 每種兵基準 2 秒一隻；分段加速見 update() 內 spawnMult */
 const RATE_SUM = PROD.sword + PROD.arch + PROD.pike;
 const T = {
-  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.75, ranged:false, beats:'arch' },
-  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:2.30, spd:0.70, cd:1.00, ranged:true,  beats:'pike' },
-  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:0.85, ranged:false, beats:'sword' },
-  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:0.80, ranged:false, beats:null }
+  sword:  { name:'劍士', icon:'⚔', short:'劍', hp:22, dmg:10, range:0.54, spd:1.05, cd:0.95, ranged:false, beats:'arch' },
+  arch:   { name:'弓兵', icon:'🏹', short:'弓', hp:16, dmg:7,  range:2.30, spd:0.70, cd:1.25, ranged:true,  beats:'pike' },
+  pike:   { name:'槍兵', icon:'🔱', short:'槍', hp:28, dmg:9,  range:0.62, spd:0.80, cd:1.08, ranged:false, beats:'sword' },
+  militia:{ name:'民兵', icon:'🛡', short:'民', hp:24, dmg:8,  range:0.54, spd:0.70, cd:1.00, ranged:false, beats:null }
 };
 const TYPEKEYS = ['sword','arch','pike'];
 
@@ -1047,6 +1056,8 @@ const Snd = (function(){
       tone(680 + Math.random() * 320, 240, 0.07, 'triangle', 0.08);
     },
     arrow: function(){ tone(900, 420, 0.07, 'triangle', 0.07); },
+    slash: function(){ noise(0.13, 0.12, 2600, 2); tone(560, 260, 0.10, 'sawtooth', 0.07); },
+    boom: function(){ tone(115, 42, 0.30, 'sine', 0.30); noise(0.26, 0.16, 620, 1.4); },
     capture: function(){ tone(523,523,0.12,'triangle',0.2,0); tone(659,659,0.12,'triangle',0.2,0.1); tone(784,784,0.2,'triangle',0.22,0.2); },
     win: function(){ [523,659,784,1046].forEach(function(f,i){ tone(f,f,0.18,'triangle',0.22,i*0.11); }); },
     lose: function(){ [420,340,260,180].forEach(function(f,i){ tone(f,f*0.9,0.2,'sawtooth',0.14,i*0.13); }); },
@@ -1972,21 +1983,40 @@ function decorateTierMesh(e){
     mesh.userData.tierParts.forEach(function(m){ mesh.remove(m); });
   }
   mesh.userData.tierParts = [];
+  const add = function(m){ mesh.add(m); mesh.userData.tierParts.push(m); return m; };
+  const gold = new THREE.MeshLambertMaterial({ color: 0xffd24a, flatShading: true });
+  const silver = new THREE.MeshLambertMaterial({ color: 0xe6eef8, flatShading: true });
+  const capeM = new THREE.MeshLambertMaterial({ color: 0xb3243a, flatShading: true, side: THREE.DoubleSide });
   if (tier >= 1){
-    /* 高級／終極兵專屬金環光環（唔使描邊都一眼認到） */
+    /* ★ 二級兵：金腳環 + 肩甲 + 金箍 + 頭頂 1 顆星，一眼認到進化過 */
     const fr = new THREE.Mesh(footRingGeo, goldRingMat);
-    fr.rotation.x = -Math.PI / 2; fr.position.y = 0.03;
-    mesh.add(fr); mesh.userData.tierParts.push(fr);
+    fr.rotation.x = -Math.PI / 2; fr.position.y = 0.03; add(fr);
     const h1 = new THREE.Mesh(haloGeo, goldSolidMat);
-    h1.rotation.x = Math.PI / 2; h1.position.set(0, 1.12, 0);
-    mesh.add(h1); mesh.userData.tierParts.push(h1);
-    if (tier >= 2){
-      const cr = new THREE.Mesh(crownMeshGeo, flatVC);
-      cr.position.set(0, 1.18, 0); cr.scale.setScalar(0.85);
-      mesh.add(cr); mesh.userData.tierParts.push(cr);
-      const h2 = new THREE.Mesh(haloGeo, goldSolidMat);
-      h2.rotation.x = Math.PI / 2; h2.scale.setScalar(1.35); h2.position.set(0, 1.28, 0);
-      mesh.add(h2); mesh.userData.tierParts.push(h2);
+    h1.rotation.x = Math.PI / 2; h1.position.set(0, 1.12, 0); add(h1);
+    for (let s = -1; s <= 1; s += 2){
+      const pa = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), gold);
+      pa.scale.set(1.1, 0.7, 1.1); pa.position.set(s * 0.16, 0.30, 0); add(pa);
+    }
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.055, 10), gold);
+    band.position.set(0, 0.49, 0); add(band);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldSolidMat);
+    star.position.set(0, 0.80, 0); add(star);
+  }
+  if (tier >= 2){
+    /* ★★ 終極大兵：金胸甲 + 紅披風 + 大皇冠 + 雙光環 + 2 顆星 */
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.20, 0.20), gold);
+    chest.position.set(0, 0.22, 0.02); add(chest);
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.035), capeM);
+    cape.position.set(0, 0.22, -0.18); cape.rotation.x = 0.22; add(cape);
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 9, 7), silver);
+    sh.scale.set(1.1, 0.7, 1.1); sh.position.set(0, 0.36, -0.14); add(sh);
+    const cr = new THREE.Mesh(crownMeshGeo, flatVC);
+    cr.position.set(0, 0.63, 0); cr.scale.setScalar(0.95); add(cr);
+    const h2 = new THREE.Mesh(haloGeo, goldSolidMat);
+    h2.rotation.x = Math.PI / 2; h2.scale.setScalar(1.45); h2.position.set(0, 1.28, 0); add(h2);
+    for (let s = -1; s <= 1; s += 2){
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), goldSolidMat);
+      st.position.set(s * 0.11, 0.86, 0); add(st);
     }
   }
 }
@@ -2063,8 +2093,9 @@ function killEntity(e, byFaction){
 function formDef(e){
   return e && e.group && e.group.kind === 'player' && e.group.form === 'shield' ? 0.85 : 1;
 }
-function hitEntity(att, tgt){
+function hitEntity(att, tgt, opt){
   if (!tgt || !tgt.alive) return;
+  opt = opt || {};
   let mult = counterMult(att.type, tgt.type) * formDef(tgt);
   if (att.group && att.group.ambush){
     mult *= 1.35; att.group.ambush = 0;
@@ -2073,24 +2104,15 @@ function hitEntity(att, tgt){
   const tier = att.tier || 0;
   const dmg = T[att.type].dmg * att.troops * mult * TIER_DMG[tier] * (att.upg ? att.upg.dmg : 1) / defMult(tgt);
   tgt.hp -= dmg;
-  tgt.hitT = 0.20;
-  sparkBurst(tgt.x, 0.52 + tier * 0.25, tgt.z, tier >= 1 ? 0xffd166 : (mult >= 1.3 ? 0xff8f6b : 0xffe066), tier >= 1 ? 14 : 8);
+  tgt.hitT = 0.24;
+  sparkBurst(tgt.x, 0.52 + tier * 0.25, tgt.z, tier >= 1 ? 0xffd166 : (mult >= 1.3 ? 0xff8f6b : 0xffe066), tier >= 1 ? 14 : 9);
+  if (opt.knock !== undefined ? opt.knock > 0 : true){
+    pushEntityOut(tgt, tgt.x - att.x, tgt.z - att.z, opt.knock !== undefined ? opt.knock : 0.26);
+  }
   if (att.faction === mySlot || tgt.faction === mySlot || mult >= 1.3 || tier >= 1)
     dmgPop(tgt.x, tgt.z, dmg, mult >= 1.3 ? '#ff9f43' : (att.faction === mySlot ? '#ffe066' : '#ff8080'));
   Snd.hit();
   if (tgt.hp <= 0) killEntity(tgt, att.faction);
-  /* 終極大兵近戰附帶震地群體傷害（目標周圍 1.8 範圍濺射 45%） */
-  if (tier >= 2 && tgt.hp >= 0){
-    ringFx(tgt.x, tgt.z, 0xffd166, 2.4, 0.32);
-    for (let i = 0; i < entities.length; i++){
-      const o = entities[i];
-      if (!o.alive || o === tgt || o.faction === att.faction) continue;
-      if (Math.hypot(o.x - tgt.x, o.z - tgt.z) <= 1.8){
-        o.hp -= dmg * 0.45; o.hitT = 0.2;
-        if (o.hp <= 0) killEntity(o, att.faction);
-      }
-    }
-  }
 }
 
 function shootArrow(att, tgt){
@@ -2101,10 +2123,12 @@ function shootArrow(att, tgt){
   const nShot = tier >= 2 ? 3 : tier === 1 ? 2 : 1;   /* 大兵齊射多箭（總傷不變，視覺更震撼） */
   for (let s = 0; s < nShot; s++){
     const m = new THREE.Mesh(gArrow, arrowMat);
-    m.position.set(att.x, 0.55 + tier * 0.2, att.z);
+    const ox = att.x + (s - (nShot - 1) / 2) * 0.18, oz = att.z + (s - (nShot - 1) / 2) * 0.10;
+    m.position.set(ox, 0.55 + tier * 0.2, oz);
     scene.add(m);
-    const dur = Math.max(0.16, Math.hypot(tgt.x - att.x, tgt.z - att.z) / 4.2) + s * 0.03;
-    arrows.push({ m: m, x0: att.x + (s - (nShot - 1) / 2) * 0.16, z0: att.z, tgt: tgt, t: 0, dur: dur, dmg: total / nShot, faction: att.faction });
+    const dur = Math.max(0.16, Math.hypot(tgt.x - att.x, tgt.z - att.z) / 4.2) + s * 0.04;
+    const aim = nShot > 1 ? { x: tgt.x + (s - (nShot - 1) / 2) * 0.35, z: tgt.z + (s - (nShot - 1) / 2) * 0.22, alive: true } : tgt;
+    arrows.push({ m: m, x0: ox, z0: oz, tgt: aim, realTgt: tgt, t: 0, dur: dur, dmg: total / nShot, faction: att.faction });
   }
   sparkBurst(att.x, 0.55, att.z, 0xffffff, 2);
   Snd.arrow();
@@ -2118,13 +2142,16 @@ function updateArrows(dt){
       scene.remove(a.m);
       arrows.splice(i, 1);
       const tg = a.tgt;
-      if (tg && tg.alive){
-        const dmg = a.dmg * formDef(tg);
-        tg.hp -= dmg;
-        tg.hitT = 0.20;
-        sparkBurst(tg.x, 0.52, tg.z, 0xffffff, 5);
-        if (a.faction === mySlot || tg.faction === mySlot) dmgPop(tg.x, tg.z, dmg, a.faction === mySlot ? '#ffe066' : '#ff8080');
-        if (tg.hp <= 0) killEntity(tg, a.faction);
+      const real = a.realTgt && a.realTgt.alive ? a.realTgt : (tg && tg.alive ? tg : null);
+      if (real){
+        const dmg = a.dmg * formDef(real);
+        real.hp -= dmg;
+        real.hitT = 0.22;
+        sparkBurst(real.x, 0.52, real.z, 0xffffff, 6);
+        pushEntityOut(real, real.x - (a.x0 || 0), real.z - (a.z0 || 0), 0.18);
+        if (a.faction === mySlot || real.faction === mySlot) dmgPop(real.x, real.z, dmg, a.faction === mySlot ? '#ffe066' : '#ff8080');
+        Snd.hit();
+        if (real.hp <= 0) killEntity(real, a.faction);
       }
       continue;
     }
@@ -2660,6 +2687,38 @@ function textPopWorld(x, z, text, color, fontSize){
   labelsEl.appendChild(el);
   setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 850);
 }
+/* 共用「真·漏斗龍捲風」：上窄下闊多層旋風筒 + 3 條螺旋氣流帶 + 地面塵圈 + 飛起碎屑 */
+function makeTwisterParts(rad, h){
+  rad = rad || 2.3; h = h || 7.2;
+  const layers = [], ribbons = [], debris = [], all = [];
+  for (let i = 0; i < 9; i++){
+    const k = i / 9, k2 = (i + 1) / 9;
+    const rBot = rad * (1.08 - k * 0.96) + 0.16, rTop = rad * (1.08 - k2 * 0.96) + 0.16;
+    const m = fxMesh(new THREE.CylinderGeometry(rTop, rBot, h / 9 + 0.14, 24, 1, true),
+      i % 2 ? 0x5b7fa6 : 0xd6ebfc, 0.42 + k * 0.22, Math.cos(k * 7.2) * 0.28 * (1 - k), h / 18 + i * (h / 9), Math.sin(k * 7.2) * 0.28 * (1 - k));
+    m.rotation.z = 0.10;
+    layers.push(m); all.push(m);
+  }
+  for (let b = 0; b < 3; b++){
+    const pts = [];
+    for (let i = 0; i <= 24; i++){
+      const k = i / 24, a = k * Math.PI * 5.2 + b * Math.PI * 2 / 3;
+      const rr = rad * (1.04 - k * 0.96) + 0.18;
+      pts.push(new THREE.Vector3(Math.cos(a) * rr, 0.18 + k * h, Math.sin(a) * rr));
+    }
+    const rb = fxMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.12, 6, false), b === 0 ? 0xffffff : 0x2d4e70, 0.90, 0, 0, 0);
+    ribbons.push(rb); all.push(rb);
+  }
+  const dust = fxMesh(new THREE.RingGeometry(rad * 0.55, rad * 1.28, 36), 0x7a6448, 0.55, 0, 0.06, 0);
+  dust.rotation.x = -Math.PI / 2;
+  all.push(dust);
+  for (let i = 0; i < 9; i++){
+    const a = i * 0.7, rr = rad * (0.55 + (i % 3) * 0.18), yy = 0.25 + (i % 5) * (h / 6);
+    const db = fxMesh(new THREE.BoxGeometry(0.14, 0.11, 0.14), i % 2 ? 0x8b6f4e : 0x6c7d8c, 1, Math.cos(a) * rr, yy, Math.sin(a) * rr);
+    debris.push({ m: db, a: a, r: rr, y: yy }); all.push(db);
+  }
+  return { layers: layers, ribbons: ribbons, dust: dust, debris: debris, all: all };
+}
 function playFx(f){
   if (!f) return;
   if (f.kind === 'evoStart'){
@@ -2922,14 +2981,9 @@ function playFx(f){
     spellFx.push({ t: 0, dur: 0.85, kind: 'arrowFall', meshes: [lines, ring], r: R });
     Snd.arrow();
   } else if (f.k === 'tornadoS'){
-    const parts = [];
-    for (let n = 0; n < 5; n++){
-      const rr = 0.5 + n * (R * 0.22);
-      const tor = fxMesh(new THREE.TorusGeometry(rr, 0.14, 8, 28), n % 2 ? 0xd8f4ff : 0xffffff, 0.75, f.x, 0.4 + n * 0.85, f.z);
-      tor.rotation.x = Math.PI / 2;
-      parts.push(tor);
-    }
-    spellFx.push({ t: 0, dur: f.dur || 4.5, kind: 'tornadoVortex', meshes: parts, r: R, x: f.x, z: f.z });
+    const tw = makeTwisterParts(R * 0.82, 6.8);
+    for (let i = 0; i < tw.all.length; i++){ tw.all[i].position.x += f.x; tw.all[i].position.y += GROUND; tw.all[i].position.z += f.z; }
+    spellFx.push({ t: 0, dur: f.dur || 4.5, kind: 'tornadoVortex', meshes: tw.all, twister: tw, r: R, x: f.x, z: f.z });
     Snd.ufo();
   } else if (f.k === 'chain'){
     const pts = f.pts || [];
@@ -3097,11 +3151,20 @@ function updateSpellFx(dt){
       f.meshes[0].position.y = -k * 7.5; f.meshes[0].material.opacity = 0.95 * (1 - k * 0.85);
       f.meshes[1].material.opacity = 0.85 * (1 - k);
     } else if (f.kind === 'tornadoVortex'){
-      for (let n = 0; n < f.meshes.length; n++){
-        const m = f.meshes[n];
-        m.rotation.z = f.t * (8 + n * 2);
-        m.position.y = 0.4 + n * 0.85 + Math.sin(f.t * 7 + n) * 0.18;
-        m.material.opacity = 0.78 * (k > 0.85 ? (1 - k) / 0.15 : 1);
+      const tw = f.twister, fade = k > 0.82 ? (1 - k) / 0.18 : 1;
+      if (tw){
+        for (let n = 0; n < tw.layers.length; n++){
+          tw.layers[n].rotation.y = f.t * (7 + n * 0.7);
+          tw.layers[n].material.opacity = (0.30 + (n / 9) * 0.20) * fade;
+        }
+        for (let n = 0; n < tw.ribbons.length; n++){ tw.ribbons[n].rotation.y = -f.t * (5 + n * 1.1); tw.ribbons[n].material.opacity = 0.78 * fade; }
+        tw.dust.material.opacity = 0.42 * fade; tw.dust.rotation.z = f.t * 3.2;
+        for (let n = 0; n < tw.debris.length; n++){
+          const d = tw.debris[n], a = d.a + f.t * (5 - d.y * 0.35);
+          d.m.position.set(f.x + Math.cos(a) * d.r, GROUND + d.y + Math.sin(f.t * 4 + n) * 0.16, f.z + Math.sin(a) * d.r);
+          d.m.rotation.x += dt * 8; d.m.rotation.y += dt * 6;
+          d.m.material.opacity = fade;
+        }
       }
     } else if (f.kind === 'blackholeFx'){
       f.meshes[1].rotation.z = f.t * 5; f.meshes[2].rotation.z = -f.t * 8;
@@ -3177,7 +3240,13 @@ function updateSqChip(){
   if (!g){ el.classList.remove('show'); return; }
   const n = Math.round(totalCounts(g.counts));
   const f = FORMS.find(function(x){ return x.id === g.form; }) || FORMS[0];
-  el.textContent = f.icon + ' ' + n + ' 兵 · ' + f.name + '（' + f.desc + '）· 撳目的地指揮';
+  let t1 = 0, t2 = 0;
+  for (let i = 0; i < g.entities.length; i++){
+    const e = g.entities[i]; if (!e.alive) continue;
+    if ((e.tier || 0) >= 2) t2++; else if ((e.tier || 0) >= 1) t1++;
+  }
+  const tierTxt = (t1 || t2) ? (' · ' + (t1 ? '★' + t1 + ' ' : '') + (t2 ? '★★' + t2 : '')) : '';
+  el.textContent = f.icon + ' ' + n + ' 兵' + tierTxt + ' · ' + f.name + ' · 撳目的地指揮';
   el.classList.add('show');
 }
 function mergePlayerEntities(list, pos, isHome, form){
@@ -3348,7 +3417,7 @@ function updatePlayerEntity(dt, e){
   const spd = T0.spd * UM.spd * SPEEDM * formSpd * (boost ? 1.5 : 1) * TIER_SPD[e.tier || 0] * ((e.shrinkT || 0) > 0 ? 0.48 : 1) * ((e.rageT || 0) > 0 ? 1.38 : 1);
   const rageM = (e.rageT || 0) > 0 ? 1.5 : 1, shrinkM = (e.shrinkT || 0) > 0 ? 0.45 : 1;
   if (e.cd > 0) e.cd -= dt * (boost ? 1.3 : 1) * rageM / formCd;
-  if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 3.2);
+  tickUnitAttack(e, dt);
   e.moving = 0;
   const op = g.orderPoint || { x: g.x, z: g.z };
   const rp = rallyOf(g.owner);
@@ -3369,8 +3438,7 @@ function updatePlayerEntity(dt, e){
     if (d <= ERANGE){
       e.face = Math.atan2(dx, dz);
       if (e.cd <= 0){
-        e.cd = T0.cd / (UM.atkSpd || 1); e.atk = 1;
-        if (T0.ranged) shootArrow(e, t); else hitEntity(e, t);
+        startUnitAttack(e, t);
       }
       if (!explicitMove) return;
     } else if (explicitMove){
@@ -3410,7 +3478,7 @@ function updatePlayerEntity(dt, e){
       slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
       e.moving = 1;
     } else if (city && e.cd <= 0){
-      e.cd = T0.cd; e.atk = 1;
+      startUnitAttack(e, null);
       attackCity(e, city);
     }
     return;
@@ -3476,7 +3544,7 @@ function resolveTarget(){
 
 function updatePill(){
   if (aimSpell) return;   /* 瞄準魔法時 pill 由 updateAimPill 管，唔好覆蓋 */
-  if (typeof aimTower !== 'undefined' && aimTower) return;
+  if (typeof aimTower !== 'undefined' && (aimTower || aimWall)) return;
   let txt = '★全選 → <b>撳目的地／敵城</b>指揮 · 單指移圖 · 雙指縮放';
   if (selectedSquad()) txt = '已選兵團 · <b>撳目的地</b>直接去／<b>按住拖</b>睇住條線 · ✂分兵 ⚔陣型';
   if (txt !== lastPill){ pillEl.innerHTML = txt; lastPill = txt; }
@@ -3589,6 +3657,96 @@ function sendWave(owner, typeKey, n, target){
   return true;
 }
 
+/* ================= 移動 / 戰鬥 =================
+   打擊感：每次攻擊有「蓄力前搖 → 出手命中 → 收勢」，唔再一碰即扣血；
+   ★ 二級兵：旋轉風車斬（周身範圍全打＋震退）；★★ 終極兵：重砸範圍傷害＋衝擊波震開範圍外小兵 */
+const ATK_DUR = [0.56, 0.68, 0.86];   /* 各級挥擊總時長（秒） */
+const ATK_HIT_AT = 0.60;              /* e.atk 跌到 0.60 先真正命中（即前搖約 40%） */
+function startUnitAttack(e, target){
+  const T0 = T[e.type], UM = e.upg || upgMult(e.faction, e.type), tier = e.tier || 0;
+  e.cd = (T0.cd * (tier === 2 ? 1.22 : tier === 1 ? 1.10 : 1)) / (UM.atkSpd || 1);
+  e.atk = 1;
+  e.atkDur = ATK_DUR[tier];
+  e.atkHit = false;
+  e.atkTgt = target;
+}
+function tickUnitAttack(e, dt){
+  if (e.atk <= 0) return;
+  e.atk = Math.max(0, e.atk - dt / (e.atkDur || ATK_DUR[0]));
+  if (!e.atkHit && e.atk <= ATK_HIT_AT){ e.atkHit = true; resolveUnitAttack(e); }
+}
+function resolveUnitAttack(e){
+  const T0 = T[e.type], tier = e.tier || 0, UM = e.upg || upgMult(e.faction, e.type);
+  let tgt = e.atkTgt;
+  e.atkTgt = null;
+  const reach = T0.range + UM.range;
+  if (tgt && (!tgt.alive || Math.hypot(tgt.x - e.x, tgt.z - e.z) > reach + 1.3)) tgt = null;
+  if (!tgt) tgt = nearestHostile(e, Math.max(reach + 0.9, tier >= 1 ? 2.0 : 1.4));
+  if (!tgt && !T0.ranged && tier === 0) return;
+
+  if (tier >= 2){
+    /* ★★ 終極大兵：重砸範圍傷害 + 衝擊波把其他小兵震開 */
+    const cx = tgt ? tgt.x : e.x + Math.sin(e.face) * 1.2;
+    const cz = tgt ? tgt.z : e.z + Math.cos(e.face) * 1.2;
+    const base = T0.dmg * e.troops * TIER_DMG[tier] * (UM.dmg || 1);
+    if (tgt) hitEntity(e, tgt, { noSplash: true, knock: 0.9 });
+    const rad = 2.55;
+    for (let i = 0; i < entities.length; i++){
+      const o = entities[i];
+      if (!o.alive || o === e || o === tgt || o.faction === e.faction || o.voided || (o.invisT || 0) > 0) continue;
+      if (Math.hypot(o.x - cx, o.z - cz) <= rad){
+        const dm = base * 0.60 * counterMult(e.type, o.type) / defMult(o);
+        o.hp -= dm; o.hitT = 0.24;
+        pushEntityOut(o, o.x - cx, o.z - cz, 0.75);
+        if (o.hp <= 0) killEntity(o, e.faction);
+        else if (e.faction === mySlot || o.faction === mySlot) dmgPop(o.x, o.z, dm, '#ffb84d');
+      }
+    }
+    /* 攻击范围以外 2.55–5.2 米嘅「其他小兵」全部俾衝擊波震開（敵我都震，自己唔震） */
+    for (let i = 0; i < entities.length; i++){
+      const o = entities[i];
+      if (!o.alive || o === e || o.voided || o.abducted || o.swirl) continue;
+      const d = Math.hypot(o.x - cx, o.z - cz);
+      if (d > rad && d < 5.2){
+        const k = 1 - (d - rad) / (5.2 - rad);
+        pushEntityOut(o, o.x - cx, o.z - cz, 1.1 + k * 1.6);
+        o.stunT = Math.max(o.stunT || 0, 0.20 + k * 0.25);
+        o.hitT = Math.max(o.hitT || 0, 0.14);
+      }
+    }
+    ringFx(cx, cz, 0xffd166, 5.2, 0.58);
+    ringFx(cx, cz, 0xfff3c4, 2.6, 0.34);
+    sparkBurst(cx, 0.85, cz, 0xffe066, 22);
+    if (Math.hypot(cx - cam.x, cz - cam.z) < 15) hitShake = Math.max(hitShake, 0.34);
+    Snd.boom();
+    return;
+  }
+  if (tier >= 1 && !T0.ranged){
+    /* ★ 二級兵專屬：旋轉風車斬，四周敵兵一齊打中＋震退 */
+    e.spinT = 0.58;
+    const rad = 1.85;
+    const dmg = T0.dmg * e.troops * TIER_DMG[tier] * (UM.dmg || 1);
+    for (let i = 0; i < entities.length; i++){
+      const o = entities[i];
+      if (!o.alive || o === e || o.faction === e.faction || o.voided || (o.invisT || 0) > 0 || o.abducted || o.swirl) continue;
+      const dx = o.x - e.x, dz = o.z - e.z, d = Math.hypot(dx, dz);
+      if (d <= rad){
+        const dm = dmg * counterMult(e.type, o.type) * 0.82 / defMult(o);
+        o.hp -= dm; o.hitT = 0.24;
+        pushEntityOut(o, dx, dz, 0.85);
+        if (o.hp <= 0) killEntity(o, e.faction);
+        else if (e.faction === mySlot || o.faction === mySlot) dmgPop(o.x, o.z, dm, '#ffe066');
+      }
+    }
+    ringFx(e.x, e.z, 0xffd166, rad * 1.06, 0.45);
+    sparkBurst(e.x, 0.65, e.z, 0xfff3c4, 14);
+    Snd.slash();
+    return;
+  }
+  if (T0.ranged){ if (tgt) shootArrow(e, tgt); return; }
+  if (tgt) hitEntity(e, tgt);
+}
+
 /* ================= 移動 / 戰鬥 ================= */
 function updateEntities(dt){
   rebuildGrid();
@@ -3635,7 +3793,7 @@ function updateEntities(dt){
     const UM = e.upg || upgMult(e.faction, e.type);
     const ERANGE = T0.range + UM.range;
     if (e.cd > 0) e.cd -= dt * (boost ? 1.3 : 1);
-    if (e.atk > 0) e.atk = Math.max(0, e.atk - dt * 3.2);
+    tickUnitAttack(e, dt);
     e.moving = 0;
 
     if (e.target){
@@ -3648,9 +3806,7 @@ function updateEntities(dt){
         slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
         e.moving = 1;
       } else if (e.cd <= 0){
-        e.cd = T0.cd / (UM.atkSpd || 1); e.atk = 1;
-        if (T0.ranged) shootArrow(e, e.target);
-        else hitEntity(e, e.target);
+        startUnitAttack(e, e.target);
       }
     } else if (g.kind === 'march' && g.arrived && g.target.type === 'city' && enemyCityOf(e.faction, cities[g.target.id])){
       const c2 = cities[g.target.id];
@@ -3662,7 +3818,7 @@ function updateEntities(dt){
         slideMove(e, e.x + dx / d * mv, e.z + dz / d * mv);
         e.moving = 1;
       } else if (e.cd <= 0){
-        e.cd = T0.cd; e.atk = 1;
+        startUnitAttack(e, null);
         attackCity(e, c2);
       }
     } else if (g.kind === 'march' && g.state === 'march'){
@@ -3715,6 +3871,16 @@ function tryMove(e, nx, nz){
     if (o === e || !o.alive) continue;
     const dx = nx - o.x, dz = nz - o.z;
     if (dx * dx + dz * dz < MOVE_MIN * MOVE_MIN) return false;
+  }
+  if (typeof walls !== 'undefined'){
+    for (let wi = 0; wi < walls.length; wi++){
+      const w = walls[wi];
+      if (w.hp <= 0) continue;
+      const dx = nx - w.x, dz = nz - w.z;
+      const cs = Math.cos(w.rot || 0), sn = Math.sin(w.rot || 0);
+      const lx = dx * cs + dz * sn, lz = -dx * sn + dz * cs;
+      if (Math.abs(lx) < 0.85 && Math.abs(lz) < 0.42) return false;
+    }
   }
   e.x = nx; e.z = nz;
   return true;
@@ -4325,17 +4491,35 @@ function updateEntityVisuals(dt, now){
       sy = sq2; sx = 1 / Math.sqrt(sq2);
     }
 
-    if (e.atk > 0){
-      // 揮擊：蓄力 → 斬 → 收勢（加大幅度令「打緊人」一目了然）
-      const k = 1 - e.atk;
-      const sw = Math.sin(Math.PI * k);
-      yaw = e.face + (k - 0.35) * 2.1 * sw;
-      dx += Math.sin(e.face) * e.atk * 0.50;
-      dz += Math.cos(e.face) * e.atk * 0.50;
-      dy += e.atk * 0.14;
-      sx *= 1 + 0.30 * sw;
-      sy *= 1 + 0.14 * sw;
-      pitch += 0.36 * sw;
+    if ((e.spinT || 0) > 0){
+      /* ★ 二級兵旋轉風車斬：自轉兩圈＋金光環 */
+      e.spinT = Math.max(0, e.spinT - dt);
+      const p = 1 - e.spinT / 0.58;
+      yaw = e.face + p * Math.PI * 4;
+      dy += 0.10 + Math.sin(p * Math.PI) * 0.12;
+      roll = Math.sin(p * Math.PI * 4) * 0.22;
+      sx *= 1 + 0.14 * Math.sin(p * Math.PI);
+    } else if (e.atk > 0){
+      /* 蓄力前搖（e.atk > 0.60）→ 出手命中 → 收勢；唔同兵種姿勢唔同 */
+      const k = 1 - e.atk, wind = e.atk > ATK_HIT_AT;
+      const sw = Math.sin(Math.min(1, Math.max(0, (k - 0.30) / 0.70)) * Math.PI);
+      if (wind){
+        const w = (e.atk - ATK_HIT_AT) / (1 - ATK_HIT_AT);
+        dx -= Math.sin(e.face) * 0.24 * w;
+        dz -= Math.cos(e.face) * 0.24 * w;
+        yaw = e.face - 0.52 * w;
+        pitch = -0.30 * w;
+        sx *= 1 - 0.08 * w;
+      } else {
+        const lung = (e.tier === 2 ? 0.72 : e.type === 'pike' ? 0.62 : 0.50) * sw;
+        dx += Math.sin(e.face) * lung;
+        dz += Math.cos(e.face) * lung;
+        dy += (e.tier === 2 ? 0.28 * (1 - sw) + 0.06 : 0.12 * sw);
+        yaw = e.face + (e.type === 'sword' ? 1.35 : 0.45) * sw;
+        pitch += (e.tier === 2 ? 0.72 : e.type === 'pike' ? 0.12 : 0.42) * sw;
+        sx *= 1 + 0.24 * sw;
+        sy *= 1 + 0.12 * sw;
+      }
     }
 
     if (e.hitT > 0){
@@ -4482,13 +4666,13 @@ function updateSlashes(){
   let n = 0;
   for (let i = 0; i < entities.length && n < 24; i++){
     const e = entities[i];
-    if (!e.alive || e.atk < 0.22 || T[e.type].ranged) continue;
+    if (!e.alive || e.atk > 0.60 || e.atk < 0.22 || T[e.type].ranged || (e.spinT || 0) > 0) continue;
     const s = getSlash(n++);
     s.visible = true;
     const k = (1 - e.atk) / 0.78;
-    s.position.set(e.x + Math.sin(e.face) * 0.30, 0.62 + e.atk * 0.08, e.z + Math.cos(e.face) * 0.30);
+    s.position.set(e.x + Math.sin(e.face) * 0.34, 0.62 + e.atk * 0.08, e.z + Math.cos(e.face) * 0.34);
     s.rotation.set(-Math.PI / 2, e.face - Math.PI / 2, 0);
-    s.scale.setScalar(US * (0.90 + Math.sin(Math.min(1, k) * Math.PI) * 0.75));
+    s.scale.setScalar(US * ((e.tier || 0) >= 2 ? 1.55 : 1.0) * (0.90 + Math.sin(Math.min(1, k) * Math.PI) * 0.75));
     s.material.opacity = 0.45 + e.atk * 0.55;
   }
   for (let i = n; i < slashPool.length; i++) slashPool[i].visible = false;
@@ -4533,6 +4717,7 @@ function updateRangeRings(){
 
 function updateVisuals(dt, now){
   syncDeadView();
+  updateBuildHomeRing();
   if (netRole !== 'offline') syncEmptyHomeVisuals();
   updateTowerVisuals(dt);
   updateCoinVisuals(dt, now);
@@ -4787,17 +4972,27 @@ function resize(){
 }
 window.addEventListener('resize', resize);
 
+const SAY_KEEP = /陣亡|出局|離線|滅|佔領|攻陷|超級大招|大招就緒|超進化|進化完成|升級|金幣不足|上限|起好咗|被敵人拆|城牆|斷線|新版本|勝|贏|冠軍|攻緊你|唔可以指揮|開戰|準備|倒數|已滿級|只可以起|太近|超出地圖|唔起得|離城堡|裝備/i;
+let lastSayAt = 0;
 function say(msg){
+  const plain = String(msg || '').replace(/<[^>]*>/g, '').trim();
+  if (!plain || !SAY_KEEP.test(plain)) return;   /* 只留最重要提示，唔好洗版遮住畫面 */
+  const nw = performance.now();
+  if (nw - lastSayAt < 1000) return;
+  lastSayAt = nw;
   tickerEl.innerHTML = msg;
   tickerEl.classList.remove('show');
   void tickerEl.offsetWidth;
   tickerEl.classList.add('show');
-  tickerTimer = 3.0;
+  tickerTimer = 2.0;
 }
 function alertMe(msg){
+  const nw = performance.now();
+  if (nw - (alertMe._last || 0) < 7000) return;
+  alertMe._last = nw;
   alertEl.textContent = msg;
   alertEl.classList.add('show');
-  alertTimer = 2.4;
+  alertTimer = 1.6;
 }
 function myType(k){
   let s = 0;
@@ -4812,61 +5007,172 @@ function myRate(){
   return r;
 }
 /* ================= 防衛箭塔（建築） ================= */
-const TOWER_COST = 20, TOWER_MAX = 4, TOWER_HP = 135, TOWER_RANGE = 5.2, TOWER_DMG = 14, TOWER_ROF = 0.65;
-let towers = [], nextTowerId = 1, aimTower = false;
+/* ================= 防衛箭塔＋城牆（建築） ================= */
+const TOWER_COST = 20, TOWER_MAX = 4;
+const TOWER_HOME_RANGE = 8.5;      /* 只可起喺自己城堡呢個半徑內 */
+const TOWER_LV = [
+  { hp: 135, dmg: 14, range: 5.2, rof: 0.65, cost: 0 },
+  { hp: 215, dmg: 23, range: 6.0, rof: 0.55, cost: 25 },
+  { hp: 320, dmg: 34, range: 6.8, rof: 0.45, cost: 45 }
+];
+const WALL_COST = 8, WALL_MAX = 12, WALL_HP = 95;
+let towers = [], walls = [], nextTowerId = 1, nextWallId = 1, aimTower = false, aimWall = false, selTowerId = null;
 
 function countTowersOf(owner){ let n = 0; for (let i = 0; i < towers.length; i++) if (towers[i].owner === owner) n++; return n; }
+function countWallsOf(owner){ let n = 0; for (let i = 0; i < walls.length; i++) if (walls[i].owner === owner) n++; return n; }
 function toastSlot(slot, msg, isDeny){
   if (slot === mySlot){ if (isDeny) Snd.deny(); say(msg); }
   else if (netRole === 'host') broadcastEv({ k: 'toast', slot: slot, msg: msg, deny: !!isDeny });
 }
 function setAimTower(on){
   aimTower = !!on;
+  if (aimTower){ aimWall = false; $('skWall').classList.remove('on'); aimSpell = null; magicMenu.classList.add('hide'); }
   const b = $('skTower'); if (b) b.classList.toggle('on', aimTower);
-  if (aimTower){ aimSpell = null; magicMenu.classList.add('hide'); $('skMagic').classList.remove('on'); }
   updateAimPill();
+}
+function setAimWall(on){
+  aimWall = !!on;
+  if (aimWall){ aimTower = false; $('skTower').classList.remove('on'); aimSpell = null; magicMenu.classList.add('hide'); }
+  const b = $('skWall'); if (b) b.classList.toggle('on', aimWall);
+  updateAimPill();
+}
+function myHomeCastles(slot){
+  const out = [];
+  for (let i = 0; i < cities.length; i++) if (cities[i] && cities[i].home && cities[i].alive && cities[i].owner === slot) out.push(cities[i]);
+  return out;
+}
+function distToMyHome(slot, x, z){
+  const list = myHomeCastles(slot);
+  let best = Infinity;
+  for (let i = 0; i < list.length; i++) best = Math.min(best, Math.hypot(x - list[i].x, z - list[i].z));
+  return best;
 }
 function towerPlacementError(slot, x, z){
   if (Math.hypot(x, z) > R + 1.0) return '🗼 超出地圖範圍，請放喺戰場入面';
+  if (distToMyHome(slot, x, z) > TOWER_HOME_RANGE) return '🗼 箭塔只可以起喺自己城堡周圍 ' + TOWER_HOME_RANGE + ' 米內';
   if (countTowersOf(slot) >= TOWER_MAX) return '🗼 每人最多起 ' + TOWER_MAX + ' 座箭塔（已滿）';
-  for (let i = 0; i < towers.length; i++) if (Math.hypot(x - towers[i].x, z - towers[i].z) < 2.6) return '🗼 同其他箭塔太近，請隔遠少少';
+  for (let i = 0; i < towers.length; i++) if (Math.hypot(x - towers[i].x, z - towers[i].z) < 2.4) return '🗼 同其他箭塔太近，請隔遠少少';
+  for (let i = 0; i < walls.length; i++) if (Math.hypot(x - walls[i].x, z - walls[i].z) < 1.5) return '🧱 離城牆太近';
   for (let i = 0; i < cities.length; i++) if (!isEmptyHomePlot(cities[i]) && (cities[i].home || cities[i].alive)) if (Math.hypot(x - cities[i].x, z - cities[i].z) < (cities[i].home ? 3.6 : 2.9)) return '🗼 離城堡太近，請放喺城堡外圍空地';
+  return '';
+}
+function wallPlacementError(slot, x, z){
+  if (Math.hypot(x, z) > R + 1.0) return '🧱 超出地圖範圍';
+  if (distToMyHome(slot, x, z) > TOWER_HOME_RANGE) return '🧱 城牆只可以起喺自己城堡周圍 ' + TOWER_HOME_RANGE + ' 米內';
+  if (countWallsOf(slot) >= WALL_MAX) return '🧱 每人最多起 ' + WALL_MAX + ' 段城牆（已滿）';
+  for (let i = 0; i < walls.length; i++) if (Math.hypot(x - walls[i].x, z - walls[i].z) < 1.72) return '🧱 同其他城牆太近';
+  for (let i = 0; i < towers.length; i++) if (Math.hypot(x - towers[i].x, z - towers[i].z) < 1.55) return '🧱 離箭塔太近';
+  for (let i = 0; i < cities.length; i++) if (!isEmptyHomePlot(cities[i]) && (cities[i].home || cities[i].alive)) if (Math.hypot(x - cities[i].x, z - cities[i].z) < (cities[i].home ? 3.6 : 2.85)) return '🧱 離城堡太近';
+  for (let i = 0; i < entities.length; i++){ const e = entities[i]; if (e.alive && Math.hypot(x - e.x, z - e.z) < 0.85) return '🧱 有士兵企喺度，唔起得'; }
   return '';
 }
 function tryBuildTowerAt(x, z){
   if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive){ Snd.deny(); setAimTower(false); say('🏰 要開戰中且主城存活先可以建塔'); return; }
-  if (goldOf(mySlot) < TOWER_COST){ Snd.deny(); say('💰 金幣不足：建箭塔要 ' + TOWER_COST + '💰（你有 ' + Math.floor(goldOf(mySlot)) + '💰）'); return; }
+  const near = pickTowerAt(x, z, mySlot);
+  if (near){ setAimTower(false); openTowerPanel(near); return; }   /* 撳自己既有塔 = 升級面板 */
+  if (goldOf(mySlot) < TOWER_COST){ Snd.deny(); say('💰 金幣不足：建箭塔要 ' + TOWER_COST + '💰'); return; }
   const err = towerPlacementError(mySlot, x, z);
-  if (err){ Snd.deny(); say(err); return; }   /* 位置唔啱保留建塔模式俾玩家再撳過 */
+  if (err){ Snd.deny(); say(err); return; }
   setAimTower(false);
   netCmd({ c: 'buildTower', x: x, z: z });
 }
+function tryBuildWallAt(x, z){
+  if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive){ Snd.deny(); setAimWall(false); say('🏰 要開戰中且主城存活先可以建城牆'); return; }
+  if (goldOf(mySlot) < WALL_COST){ Snd.deny(); say('💰 金幣不足：城牆要 ' + WALL_COST + '💰'); return; }
+  const err = wallPlacementError(mySlot, x, z);
+  if (err){ Snd.deny(); say(err); return; }
+  setAimWall(false);
+  netCmd({ c: 'buildWall', x: x, z: z });
+}
+function pickTowerAt(x, z, owner){
+  let best = null, bd = 1.35;
+  for (let i = 0; i < towers.length; i++){
+    if (owner !== undefined && towers[i].owner !== owner) continue;
+    const d = Math.hypot(x - towers[i].x, z - towers[i].z);
+    if (d < bd){ bd = d; best = towers[i]; }
+  }
+  return best;
+}
+/* 坐實地上嘅石造箭塔：沉入地面嘅八角地基 + 接觸陰影 + 扶壁 + 城垛 + 陣營旗 + 等級裝飾 */
 function makeTowerMesh(t){
+  const lv = t.lv || 1, st = TOWER_LV[lv - 1];
   const g = new THREE.Group();
   g.position.set(t.x, GROUND, t.z);
-  const stone = new THREE.MeshLambertMaterial({ color: 0xd6dce6, flatShading: true });
-  const stoneDark = new THREE.MeshLambertMaterial({ color: 0x9aa6b8, flatShading: true });
-  const roofM = new THREE.MeshLambertMaterial({ color: HEX[t.owner] || 0xffd166, flatShading: true });
+  const col = HEX[t.owner] || 0xffd166;
+  const stone = new THREE.MeshLambertMaterial({ color: 0xd9dde4, flatShading: true });
+  const stoneDark = new THREE.MeshLambertMaterial({ color: 0x8792a4, flatShading: true });
+  const stoneWarm = new THREE.MeshLambertMaterial({ color: 0xbab2a1, flatShading: true });
+  const roofM = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
+  const goldM = new THREE.MeshLambertMaterial({ color: 0xffd24a, flatShading: true });
+  const shadowM = new THREE.MeshBasicMaterial({ color: 0x0e1e16, transparent: true, opacity: 0.34, depthWrite: false });
   function part(geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
-  part(new THREE.CylinderGeometry(0.62, 0.82, 0.5, 8), stoneDark, 0, 0.25, 0);
-  part(new THREE.CylinderGeometry(0.46, 0.56, 1.05, 8), stone, 0, 1.0, 0);
-  part(new THREE.BoxGeometry(1.2, 0.26, 1.2), stoneDark, 0, 1.62, 0);
-  const cone = part(new THREE.ConeGeometry(0.82, 0.86, 4), roofM, 0, 2.15, 0); cone.rotation.y = Math.PI / 4;
-  part(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 5), stoneDark, 0, 2.85, 0);
-  part(new THREE.BoxGeometry(0.44, 0.26, 0.04), roofM, 0.22, 3.05, 0);
-  /* 地面射程淡圈 */
-  const rr = new THREE.Mesh(new THREE.RingGeometry(TOWER_RANGE - 0.1, TOWER_RANGE, 48), new THREE.MeshBasicMaterial({ color: HEX[t.owner] || 0xffd166, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+  /* 地面接觸陰影（略低於 GROUND，紧贴 arena） */
+  const sh = part(new THREE.CircleGeometry(1.62, 28), shadowM, 0, -0.012, 0); sh.rotation.x = -Math.PI / 2;
+  /* 沉入地面嘅地基：底部 -0.06 确保唔會浮空 */
+  const base = part(new THREE.CylinderGeometry(1.10, 1.30, 0.30, 8), stoneDark, 0, 0.09, 0); base.rotation.y = Math.PI / 8;
+  part(new THREE.CylinderGeometry(0.98, 1.06, 0.14, 8), stoneWarm, 0, 0.28, 0);
+  /* 四向斜撐扶壁，由地基接去塔身 */
+  for (let i = 0; i < 4; i++){
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    const b = part(new THREE.BoxGeometry(0.22, 0.66, 0.44), stoneWarm, Math.cos(a) * 0.72, 0.46, Math.sin(a) * 0.72);
+    b.rotation.y = -a; b.rotation.z = 0.18;
+  }
+  /* 主塔身 + 石腰帶 */
+  const bodyH = 1.22 + (lv - 1) * 0.22;
+  part(new THREE.BoxGeometry(1.08, bodyH, 1.08), stone, 0, 0.34 + bodyH / 2, 0);
+  part(new THREE.BoxGeometry(1.18, 0.14, 1.18), stoneDark, 0, 0.66, 0);
+  /* 窗洞 + 陣營盾牌 */
+  part(new THREE.BoxGeometry(0.22, 0.30, 0.04), stoneDark, 0, 1.12, 0.55);
+  part(new THREE.BoxGeometry(0.30, 0.34, 0.06), roofM, 0, 0.56, 0.56);
+  /* 城垛平台 */
+  const py = 0.34 + bodyH;
+  part(new THREE.BoxGeometry(1.40, 0.22, 1.40), stoneDark, 0, py + 0.11, 0);
+  for (let i = 0; i < 4; i++){
+    const a = i * Math.PI / 2;
+    const mx = Math.cos(a) * 0.59, mz = Math.sin(a) * 0.59;
+    part(new THREE.BoxGeometry(i % 2 === 0 ? 0.22 : 0.66, 0.24, i % 2 === 0 ? 0.66 : 0.22), stone, mx, py + 0.32, mz);
+  }
+  /* 錐形屋頂 + 旗杆 + 飄旗 */
+  const roof = part(new THREE.ConeGeometry(0.86, 0.86 + (lv - 1) * 0.16, 4), roofM, 0, py + 0.72 + (lv - 1) * 0.08, 0);
+  roof.rotation.y = Math.PI / 4;
+  part(new THREE.CylinderGeometry(0.028, 0.028, 0.70, 6), goldM, 0, py + 1.42 + (lv - 1) * 0.16, 0);
+  const flag = part(new THREE.BoxGeometry(0.46, 0.28, 0.04), roofM, 0.24, py + 1.58 + (lv - 1) * 0.16, 0);
+  g.userData.flag = flag;
+  /* Lv2/Lv3 額外裝備：金箍、尖塔、星標 */
+  if (lv >= 2){
+    part(new THREE.BoxGeometry(1.16, 0.10, 1.16), goldM, 0, py - 0.05, 0);
+    for (let cx = -1; cx <= 1; cx += 2) for (let cz = -1; cz <= 1; cz += 2){
+      part(new THREE.ConeGeometry(0.12, 0.30, 6), goldM, cx * 0.58, py + 0.55, cz * 0.58);
+    }
+  }
+  if (lv >= 3){
+    part(new THREE.BoxGeometry(1.18, 0.10, 1.18), goldM, 0, 0.34 + bodyH * 0.52, 0);
+    const star = part(new THREE.OctahedronGeometry(0.16, 0), goldM, 0, py + 1.96, 0);
+    g.userData.star = star;
+  }
+  /* 等級星標（頭頂） */
+  for (let i = 0; i < lv; i++){
+    part(new THREE.OctahedronGeometry(0.085, 0), goldM, (i - (lv - 1) / 2) * 0.22, py + 2.02 + (lv === 3 ? 0.12 : 0), 0);
+  }
+  /* 地面射程圈（等級越高圈越大） */
+  const rr = new THREE.Mesh(new THREE.RingGeometry(st.range - 0.09, st.range, 48),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
   rr.rotation.x = -Math.PI / 2; rr.position.y = 0.04; g.add(rr);
   /* 頭頂血條 */
-  const bg = new THREE.Group(); bg.position.set(0, 3.48, 0); g.add(bg);
+  const bg = new THREE.Group(); bg.position.set(0, py + 2.38, 0); g.add(bg);
   const b1 = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.17), new THREE.MeshBasicMaterial({ color: 0x141a24, transparent: true, opacity: 0.85 })); bg.add(b1);
-  const b2 = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.11), new THREE.MeshBasicMaterial({ color: HEX[t.owner] || 0x7dffb0 })); b2.position.z = 0.01; bg.add(b2);
+  const b2 = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.11), new THREE.MeshBasicMaterial({ color: col })); b2.position.z = 0.01; bg.add(b2);
   g.userData.barBg = bg; g.userData.hpFill = b2; g.userData.hpMaxW = 1.06;
   return g;
 }
-function addTowerObj(id, owner, x, z, hp){
+function rebuildTowerMesh(t){
+  if (t.mesh){ scene.remove(t.mesh); t.mesh.traverse(function(o){ if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  t.mesh = makeTowerMesh(t); scene.add(t.mesh);
+}
+function addTowerObj(id, owner, x, z, hp, lv){
   for (let i = 0; i < towers.length; i++) if (towers[i].id === id) return towers[i];
-  const t = { id: id, owner: owner, x: x, z: z, hp: hp, maxHp: TOWER_HP, cd: 0.25, chipT: 0 };
+  lv = Math.max(1, Math.min(3, lv || 1));
+  const t = { id: id, owner: owner, x: x, z: z, lv: lv, hp: hp, maxHp: TOWER_LV[lv - 1].hp, cd: 0.25, chipT: 0 };
   t.mesh = makeTowerMesh(t); scene.add(t.mesh);
   towers.push(t);
   return t;
@@ -4883,6 +5189,8 @@ function clearTowerWorld(){
     if (m){ scene.remove(m); m.traverse(function(o){ if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
   }
   towers = [];
+  selTowerId = null;
+  const tp = $('towerPanel'); if (tp) tp.classList.add('hide');
 }
 function updateTowerVisuals(dt){
   for (let i = 0; i < towers.length; i++){
@@ -4890,15 +5198,28 @@ function updateTowerVisuals(dt){
     const u = t.mesh.userData;
     if (u.hpFill){ const f = Math.max(0, Math.min(1, t.hp / t.maxHp)); u.hpFill.scale.x = Math.max(0.001, f); u.hpFill.position.x = -(1 - f) * u.hpMaxW / 2; }
     if (u.barBg) u.barBg.quaternion.copy(camera.quaternion);
+    if (u.flag) u.flag.scale.x = 0.85 + 0.15 * Math.sin(elapsed * 6 + t.id);
+  }
+  for (let i = 0; i < walls.length; i++){
+    const w = walls[i]; if (!w.mesh) continue;
+    const u = w.mesh.userData;
+    if (u.hpFill){ const f = Math.max(0, Math.min(1, w.hp / WALL_HP)); u.hpFill.scale.x = Math.max(0.001, f); u.hpFill.position.x = -(1 - f) * u.hpMaxW / 2; }
+    if (u.barBg) u.barBg.quaternion.copy(camera.quaternion);
+  }
+  for (let i = 0; i < walls.length; i++){
+    const w = walls[i]; if (!w.mesh) continue;
+    const u = w.mesh.userData;
+    if (u.hpFill){ const f = Math.max(0, Math.min(1, w.hp / WALL_HP)); u.hpFill.scale.x = Math.max(0.001, f); u.hpFill.position.x = -(1 - f) * u.hpMaxW / 2; }
+    if (u.barBg) u.barBg.quaternion.copy(camera.quaternion);
   }
 }
 function updateTowers(dt){
   for (let i = towers.length - 1; i >= 0; i--){
-    const t = towers[i];
+    const t = towers[i], st = TOWER_LV[(t.lv || 1) - 1];
     /* 1) 自動射擊射程內最近敵兵 */
     t.cd -= dt;
     if (t.cd <= 0){
-      let best = null, bestD2 = TOWER_RANGE * TOWER_RANGE;
+      let best = null, bestD2 = st.range * st.range;
       for (let j = 0; j < entities.length; j++){
         const e = entities[j];
         if (!e.alive || e.voided || e.faction === t.owner || e.faction < 0 || (e.invisT || 0) > 0) continue;
@@ -4906,11 +5227,14 @@ function updateTowers(dt){
         if (d2 <= bestD2){ bestD2 = d2; best = e; }
       }
       if (best){
-        t.cd = TOWER_ROF;
-        const dmg = TOWER_DMG / defMult(best);
-        best.hp -= dmg; best.hitT = 0.25;
-        if (best.hp <= 0) killEntity(best, t.owner);
-        else if (t.owner === mySlot || best.faction === mySlot) dmgPop(best.x, best.z, dmg, '#ffe066');
+        t.cd = st.rof;
+        const shots = (t.lv || 1) >= 3 ? 2 : 1;
+        for (let q = 0; q < shots; q++){
+          const dmg = (st.dmg / shots) / defMult(best);
+          best.hp -= dmg; best.hitT = 0.25;
+          if (best.hp <= 0) killEntity(best, t.owner);
+          else if (t.owner === mySlot || best.faction === mySlot) dmgPop(best.x, best.z, dmg, '#ffe066');
+        }
         const shot = { kind: 'towerShot', x: t.x, z: t.z, tx: best.x, tz: best.z };
         playFx(shot);
         if (netRole === 'host') broadcastEv({ k: 'fx', f: shot });
@@ -4939,6 +5263,67 @@ function updateTowers(dt){
       if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
     }
   }
+  /* 城牆受附近敵兵圍攻，擋路但唔會主動攻擊 */
+  for (let i = walls.length - 1; i >= 0; i--){
+    const w = walls[i];
+    w.chipT += dt;
+    let hitSum = 0, nearCnt = 0;
+    for (let j = 0; j < entities.length; j++){
+      const e = entities[j];
+      if (!e.alive || e.voided || e.faction === w.owner || e.faction < 0 || e.abducted || e.swirl || (e.invisT || 0) > 0) continue;
+      if (Math.hypot(e.x - w.x, e.z - w.z) <= 1.30){ nearCnt++; hitSum += (e.tier === 2 ? 18 : e.tier === 1 ? 7 : 2.4); }
+    }
+    if (nearCnt > 0 && w.chipT >= 0.9){
+      w.chipT = 0;
+      const dealt = Math.min(28, Math.max(2, hitSum));
+      w.hp -= dealt;
+      sparkBurst(w.x + (Math.random() - 0.5) * 0.8, 0.6, w.z + (Math.random() - 0.5) * 0.8, 0xd8c8a8, 5);
+      if (w.owner === mySlot) dmgPop(w.x, w.z, Math.round(dealt), '#ffb36b');
+    }
+    if (w.hp <= 0){
+      removeWallObjAt(i, true);
+      if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
+    }
+  }
+}
+/* ---- 城牆物件 & 快照同步（補齊） ---- */
+function makeWallMesh(w){
+  const g = new THREE.Group();
+  g.position.set(w.x, GROUND, w.z);
+  g.rotation.y = w.rot || 0;
+  const col = HEX[w.owner] || 0xffd166;
+  const stone = new THREE.MeshLambertMaterial({ color: 0xc8ccd4, flatShading: true });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x838e9e, flatShading: true });
+  const banner = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
+  const shadowM = new THREE.MeshBasicMaterial({ color: 0x0e1e16, transparent: true, opacity: 0.30, depthWrite: false });
+  function part(geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
+  const sh = part(new THREE.CircleGeometry(1.05, 16), shadowM, 0, -0.012, 0); sh.rotation.x = -Math.PI / 2;
+  part(new THREE.BoxGeometry(1.76, 0.22, 0.68), dark, 0, 0.05, 0);
+  part(new THREE.BoxGeometry(1.58, 0.78, 0.44), stone, 0, 0.54, 0);
+  for (let i = -1; i <= 1; i++) part(new THREE.BoxGeometry(0.36, 0.22, 0.50), dark, i * 0.54, 1.02, 0);
+  part(new THREE.BoxGeometry(0.28, 0.26, 0.05), banner, 0, 0.62, 0.24);
+  const bg = new THREE.Group(); bg.position.set(0, 1.46, 0); g.add(bg);
+  const b1 = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.14), new THREE.MeshBasicMaterial({ color: 0x141a24, transparent: true, opacity: 0.85 })); bg.add(b1);
+  const b2 = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.09), new THREE.MeshBasicMaterial({ color: col })); b2.position.z = 0.01; bg.add(b2);
+  g.userData.barBg = bg; g.userData.hpFill = b2; g.userData.hpMaxW = 0.98;
+  return g;
+}
+function addWallObj(id, owner, x, z, hp, rot){
+  for (let i = 0; i < walls.length; i++) if (walls[i].id === id) return walls[i];
+  const w = { id: id, owner: owner, x: x, z: z, hp: hp, rot: rot || 0, chipT: 0 };
+  w.mesh = makeWallMesh(w); scene.add(w.mesh);
+  walls.push(w);
+  return w;
+}
+function removeWallObjAt(i, fx){
+  const w = walls[i];
+  if (w && w.mesh){ scene.remove(w.mesh); w.mesh.traverse(function(o){ if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  if (w) walls.splice(i, 1);
+  if (fx && w){ ringFx(w.x, w.z, 0xd8c8a8, 1.8, 0.35); sparkBurst(w.x, 0.6, w.z, 0xc8ccd4, 10); }
+}
+function clearWallWorld(){
+  for (let i = walls.length - 1; i >= 0; i--) removeWallObjAt(i, false);
+  walls = [];
 }
 function removeTowerFromArray(t, fx){
   for (let i = 0; i < towers.length; i++) if (towers[i] === t){ removeTowerObjAt(i, fx); return; }
@@ -4947,18 +5332,36 @@ function syncTowersSnapshot(list){
   const keep = {};
   for (let i = 0; i < list.length; i++){
     const a = list[i]; if (!a) continue;
-    const id = a[0], owner = a[1], hp = a[2], x = a[3], z = a[4];
+    const id = a[0], owner = a[1], hp = a[2], x = a[3], z = a[4], lv = a[5] || 1;
     keep[id] = true;
     let ex = null;
     for (let k = 0; k < towers.length; k++) if (towers[k].id === id) ex = towers[k];
     if (!ex){
-      ex = addTowerObj(id, owner, x, z, hp);
+      ex = addTowerObj(id, owner, x, z, hp, lv);
       ex.hp = hp;
       ringFx(x, z, HEX[owner] || 0xffd166, 2.4, 0.45);
       sparkBurst(x, 0.8, z, 0xffe066, 12);
-    } else ex.hp = hp;
+    } else {
+      const changed = (ex.lv || 1) !== lv;
+      ex.hp = hp;
+      if (changed){ ex.lv = lv; ex.maxHp = TOWER_LV[lv - 1].hp; rebuildTowerMesh(ex); ringFx(x, z, 0xffd24a, 3.0, 0.55); sparkBurst(x, 1.6, z, 0xffd24a, 18); }
+    }
   }
   for (let i = towers.length - 1; i >= 0; i--) if (!keep[towers[i].id]) removeTowerObjAt(i, true);
+  if (selTowerId !== null && !towers.some(function(t){ return t.id === selTowerId; })) closeTowerPanel();
+}
+function syncWallsSnapshot(list){
+  const keep = {};
+  for (let i = 0; i < list.length; i++){
+    const a = list[i]; if (!a) continue;
+    const id = a[0], owner = a[1], hp = a[2], x = a[3], z = a[4], rot = a[5] || 0;
+    keep[id] = true;
+    let ex = null;
+    for (let k = 0; k < walls.length; k++) if (walls[k].id === id) ex = walls[k];
+    if (!ex){ ex = addWallObj(id, owner, x, z, hp, rot); ringFx(x, z, 0xd8c8d4, 1.6, 0.35); }
+    else ex.hp = hp;
+  }
+  for (let i = walls.length - 1; i >= 0; i--) if (!keep[walls[i].id]) removeWallObjAt(i, true);
 }
 function updateSkills(dt){
   for (let i = 0; i < SKs.length; i++){
@@ -4991,6 +5394,13 @@ function updateSpellMenuUI(){
     const tTxt = TOWER_COST + '💰·' + tc + '/' + TOWER_MAX;
     if (ttag.textContent !== tTxt) ttag.textContent = tTxt;
     const skT = $('skTower'); if (skT) skT.classList.toggle('off', !tAfford);
+    const wc = countWallsOf(mySlot), wAfford = goldOf(mySlot) >= WALL_COST && wc < WALL_MAX && tAfford;
+    const wtag = $('wallCostTag'); if (wtag) wtag.textContent = WALL_COST + '💰·' + wc + '/' + WALL_MAX;
+    const skW = $('skWall'); if (skW) skW.classList.toggle('off', !wAfford);
+    if (selTowerId !== null && !$('towerPanel').classList.contains('hide')){
+      const tw = towers.find(function(t){ return t.id === selTowerId; });
+      if (tw) openTowerPanel(tw); else closeTowerPanel();
+    }
   }
   const g = goldOf(mySlot);
   document.querySelectorAll('#magicMenu [data-sp]').forEach(function(b){
@@ -5287,6 +5697,7 @@ function renderEndScreen(){
 
 function clearWorld(){
   clearTowerWorld();
+  clearWallWorld();
   clearAllCoins();
   clearWeirdAll();
   resetSuperUlt();
@@ -5737,8 +6148,7 @@ function buildWeirdMesh(kind){
       }
       g.scale.setScalar(0.95);
     } else if (kind === 'tornado'){
-      const outer = new THREE.Mesh(new THREE.ConeGeometry(2.0, 6.2, 22, 1, true), wmMat.torBody); outer.rotation.x = Math.PI; outer.position.y = 3.1; g.add(outer);
-      const core = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5.8, 16, 1, true), wmMat.torCore); core.rotation.x = Math.PI; core.position.y = 3.0; g.add(core);
+      /* 留空 Group：clone(true) 會 JSON 化 userData，live Mesh 參照要喺實例上先建 */
     } else if (kind === 'chicken'){
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 14), wmMat.ckBody); body.position.y = 0.98; body.scale.set(1, 0.92, 1.08); g.add(body);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12), wmMat.ckBody); head.position.set(0, 1.85, 0.58); g.add(head);
@@ -5756,6 +6166,11 @@ function buildWeirdMesh(kind){
     weirdProto[kind] = g;
   }
   const inst = weirdProto[kind].clone(true);
+  if (kind === 'tornado'){
+    const tw = makeTwisterParts(2.25, 7.2);
+    for (let i = 0; i < tw.all.length; i++) inst.add(tw.all[i]);
+    inst.userData.tornadoParts = tw;
+  }
   weirdGroup.add(inst);
   return inst;
 }
@@ -5776,9 +6191,18 @@ function updateWeirdVisuals(dt, now){
       m.position.y = y + Math.abs(Math.sin(now * 0.011 + x * 3)) * 0.12;
       m.rotation.z = Math.sin(now * 0.01 + z) * 0.12;
     } else if (kind === 'tornado'){
-      if (m.children[0]) m.children[0].rotation.z = now * 0.018;
-      if (m.children[1]) m.children[1].rotation.y = -now * 0.025;
-      m.rotation.y = now * 0.012;
+      const tw = m.userData.tornadoParts;
+      if (tw){
+        const tt = now * 0.001;
+        for (let i = 0; i < tw.layers.length; i++) tw.layers[i].rotation.y = tt * (7 + i * 0.7);
+        for (let i = 0; i < tw.ribbons.length; i++) tw.ribbons[i].rotation.y = -tt * (5 + i * 1.1);
+        tw.dust.rotation.z = tt * 3.2;
+        for (let i = 0; i < tw.debris.length; i++){
+          const d = tw.debris[i], a = d.a + tt * (5 - d.y * 0.35);
+          d.m.position.set(Math.cos(a) * d.r, d.y + Math.sin(tt * 4 + i) * 0.16, Math.sin(a) * d.r);
+          d.m.rotation.x += dt * 8; d.m.rotation.y += dt * 6;
+        }
+      }
       m.position.x += Math.sin(now * 0.004 + (extra || 0)) * 0.18;
     } else if (kind === 'chicken'){
       m.position.y = y + Math.abs(Math.sin(now * 0.016 + x)) * 0.28;
@@ -6259,6 +6683,7 @@ function handleMapTap(clientX, clientY){
   if (!p) return;
   if (aimSpell){ castSpellAt(p.x, p.z); return; }
   if (aimTower){ tryBuildTowerAt(p.x, p.z); return; }
+  if (aimWall){ tryBuildWallAt(p.x, p.z); return; }
   const sel = selectedSquad();
   if (sel){
     const enemy = findTapEnemy(p.x, p.z);
@@ -6266,6 +6691,8 @@ function handleMapTap(clientX, clientY){
     updatePill();
     return;
   }
+  const myTower = pickTowerAt(p.x, p.z, mySlot);
+  if (myTower){ openTowerPanel(myTower); return; }
   const me = cities[mySlot];
   const rp = rallyOf(mySlot);
   if (Math.hypot(p.x - me.x, p.z - me.z) < 1.7 || Math.hypot(p.x - rp.x, p.z - rp.z) < 1.7){
@@ -6472,7 +6899,6 @@ let aimSpell = null, hudAcc = 0;
 const magicMenu = $('magicMenu');
 let handCards = ['fire', 'ice', 'bolt', 'poison'];
 let cardQueue = [];
-let activeDeckSlot = 0;
 let cardDrag = null;
 
 function shuffleArr(a){
@@ -6512,15 +6938,15 @@ function renderSpellHand(popIdx){
   }
   const nx = cardQueue[0] || CARD_POOL[0];
   const pk = $('nextPeek'); if (pk) pk.textContent = '下張 ' + SPELLS[nx].icon + ' ' + SPELLS[nx].name;
-  if ($('deckPanel') && !$('deckPanel').classList.contains('hide')) renderDeckSlots();
 }
 function cycleHandKind(k){
   const idx = handCards.indexOf(k);
   if (idx < 0) return;
-  const played = handCards[idx];
-  if (!cardQueue.length) cardQueue = shuffleArr(CARD_POOL.filter(function(x){ return x !== k; }));
-  handCards[idx] = cardQueue.shift();
-  cardQueue.push(played);
+  /* 用完即係目前 4 張以外隨機抽一張，下面手牌自己會變，唔使手動洗牌 */
+  const pool = CARD_POOL.filter(function(x){ return handCards.indexOf(x) < 0; });
+  const nx = pool.length ? pool[Math.floor(Math.random() * pool.length)] : CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+  handCards[idx] = nx;
+  cardQueue = shuffleArr(CARD_POOL.filter(function(x){ return handCards.indexOf(x) < 0; }));
   renderSpellHand(idx);
 }
 function spellPrecheckLocal(k){
@@ -6551,53 +6977,6 @@ function updateHandCardsState(){
   const ef = $('elixirFill'), en = $('elixirNum');
   if (ef){ const w = Math.min(100, Math.round(g / 25 * 100)) + '%'; if (ef.style.width !== w) ef.style.width = w; }
   if (en){ const t = String(Math.floor(g)); if (en.textContent !== t) en.textContent = t; }
-}
-
-/* ---- 牌庫換卡彈層 ---- */
-function openDeck(){
-  aimSpell = null; updateAimPill();
-  if (typeof aimTower !== 'undefined' && aimTower) setAimTower(false);
-  renderDeckPanel();
-  $('deckPanel').classList.remove('hide');
-  $('skMagic').classList.add('on');
-  Snd.click();
-}
-function closeDeck(){ $('deckPanel').classList.add('hide'); $('skMagic').classList.remove('on'); }
-function renderDeckSlots(){
-  const el = $('deckSlots'); if (!el) return;
-  el.innerHTML = '';
-  for (let i = 0; i < 4; i++){
-    (function(idx){
-      const b = document.createElement('button'); b.type = 'button';
-      b.className = idx === activeDeckSlot ? 'on' : '';
-      b.innerHTML = '格' + (idx + 1) + ' ' + (SPELLS[handCards[idx]] ? SPELLS[handCards[idx]].icon + SPELLS[handCards[idx]].name : '');
-      b.addEventListener('click', function(ev){ ev.stopPropagation(); activeDeckSlot = idx; Snd.click(); renderDeckSlots(); });
-      el.appendChild(b);
-    })(i);
-  }
-}
-function renderDeckPanel(){
-  renderDeckSlots();
-  const g = $('deckGrid'); g.innerHTML = '';
-  CARD_POOL.forEach(function(k){
-    const sp = SPELLS[k];
-    const b = document.createElement('button'); b.type = 'button';
-    b.className = 'libCard r' + sp.rar + (handCards.indexOf(k) >= 0 ? ' inHand' : '');
-    b.setAttribute('data-lib', k);
-    b.innerHTML = '<div class="lcTop"><span>' + RARITY[sp.rar].name + '</span><span class="lcGem">' + sp.cost + '💰</span></div>' +
-      '<span class="lcIcon">' + sp.icon + '</span><span class="lcNm">' + sp.name + '</span>' +
-      '<span class="lcStars">' + '★'.repeat(sp.stars) + '</span><span class="lcDesc">' + sp.desc + '</span>';
-    b.addEventListener('click', function(ev){
-      ev.stopPropagation();
-      const oldK = handCards[activeDeckSlot];
-      const qi = cardQueue.indexOf(k); if (qi >= 0) cardQueue.splice(qi, 1);
-      handCards[activeDeckSlot] = k;
-      if (oldK && oldK !== k) cardQueue.push(oldK);
-      Snd.click(); renderSpellHand(activeDeckSlot); renderDeckPanel();
-      say('🃏 手牌格 ' + (activeDeckSlot + 1) + ' 換成咗 ' + sp.icon + ' <b>' + sp.name + '</b>');
-    });
-    g.appendChild(b);
-  });
 }
 
 /* ---- Clash Royale 由卡片位置直接拖到場地施法 ---- */
@@ -6700,11 +7079,52 @@ function updateAimPill(){
   lastPill = '';
   if (aimSpell){
     const sp = SPELLS[aimSpell];
-    pillEl.innerHTML = sp.icon + ' <b>' + sp.name + '</b>：撳地圖落點施放（或下次直接拖卡）· 再撳卡取消';
-  } else if (typeof aimTower !== 'undefined' && aimTower){
-    pillEl.innerHTML = '🗼 <b>建防衛箭塔</b>：撳空地放置（' + TOWER_COST + '💰 · 最多 ' + TOWER_MAX + ' 座）· 再撳 🗼 取消';
+    pillEl.innerHTML = sp.icon + ' <b>' + sp.name + '</b>：撳地圖落點施放 · 再撳卡取消';
+  } else if (aimTower){
+    pillEl.innerHTML = '🗼 <b>建箭塔</b>：城堡 ' + TOWER_HOME_RANGE + ' 米內放置（' + TOWER_COST + '💰）· 撳自己塔升級';
+  } else if (aimWall){
+    pillEl.innerHTML = '🧱 <b>建城牆</b>：城堡 ' + TOWER_HOME_RANGE + ' 米內放置（' + WALL_COST + '💰）';
   } else updatePill();
 }
+const buildHomeRing = new THREE.Mesh(new THREE.RingGeometry(TOWER_HOME_RANGE - 0.10, TOWER_HOME_RANGE, 72),
+  new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false }));
+buildHomeRing.rotation.x = -Math.PI / 2; buildHomeRing.visible = false; scene.add(buildHomeRing);
+function updateBuildHomeRing(){
+  const on = (aimTower || aimWall) && phase === 'play' && cities[mySlot] && cities[mySlot].alive;
+  buildHomeRing.visible = !!on;
+  if (on) buildHomeRing.position.set(cities[mySlot].x, GROUND + 0.05, cities[mySlot].z);
+}
+function openTowerPanel(tw){
+  if (!tw) return;
+  selTowerId = tw.id;
+  const lv = tw.lv || 1, st = TOWER_LV[lv - 1];
+  $('towerLvTxt').textContent = 'Lv' + lv + ' 防衛箭塔' + (lv >= 3 ? ' · 滿級' : '');
+  const nx = lv < 3 ? TOWER_LV[lv] : null;
+  $('towerStats').innerHTML = '<div>血量 <b>' + Math.round(tw.hp) + '/' + tw.maxHp + '</b></div>' +
+    '<div>傷害 <b>' + st.dmg + (lv >= 3 ? '×2' : '') + '</b></div>' +
+    '<div>射程 <b>' + st.range + ' 米</b></div>' +
+    '<div>攻速 <b>' + (1 / st.rof).toFixed(1) + ' 次/秒</b></div>' +
+    (nx ? '<div style="grid-column:1/3;color:#ffd166">下一級：血量 ' + nx.hp + ' · 傷害 ' + nx.dmg + ' · 射程 ' + nx.range + '</div>' : '<div style="grid-column:1/3;color:#9ff0b5">✨ 已達最強等級</div>');
+  const btn = $('towerUpgBtn');
+  const can = phase === 'play' && cities[mySlot] && cities[mySlot].alive && nx && goldOf(mySlot) >= nx.cost;
+  btn.textContent = nx ? ('⬆ 升級到 Lv' + (lv + 1) + ' · ' + nx.cost + '💰') : '✨ Lv3 滿級';
+  btn.classList.toggle('dis', !can);
+  $('towerPanel').classList.remove('hide');
+  Snd.click();
+}
+function closeTowerPanel(){ $('towerPanel').classList.add('hide'); selTowerId = null; }
+$('towerClose').addEventListener('click', function(ev){ ev.stopPropagation(); closeTowerPanel(); });
+$('towerPanel').addEventListener('click', function(ev){ if (ev.target === $('towerPanel')) closeTowerPanel(); });
+$('towerUpgBtn').addEventListener('click', function(ev){
+  ev.stopPropagation();
+  if (selTowerId === null) return;
+  const tw = towers.find(function(t){ return t.id === selTowerId; });
+  if (!tw || (tw.lv || 1) >= 3){ Snd.deny(); return; }
+  const cost = TOWER_LV[tw.lv || 1].cost;
+  if (goldOf(mySlot) < cost){ Snd.deny(); say('💰 升級箭塔要 ' + cost + '💰'); return; }
+  netCmd({ c: 'upgTower', id: tw.id });
+  if (netRole === 'guest') say('⬆ 已請求升級箭塔');
+});
 function castSpellAt(wx, wz){
   const k = aimSpell;
   const err = spellPrecheckLocal(k);
@@ -6721,37 +7141,42 @@ $('skTower').addEventListener('click', function(ev){
   Snd.ensure();
   if (aimTower){ setAimTower(false); return; }
   if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive){ Snd.deny(); say('⏳ 開戰中且主城存活先可以建塔'); return; }
-  if (goldOf(mySlot) < TOWER_COST){ Snd.deny(); say('💰 建塔要 ' + TOWER_COST + '💰，你而家有 ' + Math.floor(goldOf(mySlot)) + '💰'); return; }
+  if (goldOf(mySlot) < TOWER_COST){ Snd.deny(); say('💰 建塔要 ' + TOWER_COST + '💰'); return; }
   if (countTowersOf(mySlot) >= TOWER_MAX){ Snd.deny(); say('🗼 你嘅箭塔已達 ' + TOWER_MAX + ' 座上限！'); return; }
-  aimSpell = null; updateAimPill();
+  closeTowerPanel();
   setAimTower(true);
-  say('🗼 <b>建塔模式</b>：撳地圖空地放置箭塔（再撳 🗼 取消）');
+});
+$('skWall').addEventListener('click', function(ev){
+  ev.stopPropagation();
+  Snd.ensure();
+  if (aimWall){ setAimWall(false); return; }
+  if (phase !== 'play' || !cities[mySlot] || !cities[mySlot].alive){ Snd.deny(); say('⏳ 開戰中且主城存活先可以建城牆'); return; }
+  if (goldOf(mySlot) < WALL_COST){ Snd.deny(); say('💰 城牆要 ' + WALL_COST + '💰'); return; }
+  if (countWallsOf(mySlot) >= WALL_MAX){ Snd.deny(); say('🧱 城牆已達 ' + WALL_MAX + ' 段上限！'); return; }
+  closeTowerPanel();
+  setAimWall(true);
 });
 $('skUpg').addEventListener('click', function(ev){
   ev.stopPropagation(); Snd.ensure(); Snd.click();
   aimSpell = null; updateAimPill();
   $('upgGold').textContent = '💰 你有 ' + Math.floor(goldOf(mySlot)) + ' 金';
+  const si = $('upgStatInfo');
+  if (si){
+    si.innerHTML = TYPEKEYS.map(function(k){
+      const m = upgMult(mySlot, k);
+      return T[k].icon + ' ' + T[k].name + '：血量 +' + Math.round((m.hp - 1) * 100) + '% · 攻擊 +' + Math.round((m.dmg - 1) * 100) + '% · 攻速 +' + Math.round((m.atkSpd - 1) * 100) + '%';
+    }).join('<br>') + '<br><span style="color:#ffd166">★ 合成二級：旋轉風車斬　★★ 終極：重砸＋震開敵兵</span>';
+  }
   $('upgPanel').classList.remove('hide');
 });
 $('upgClose').addEventListener('click', function(ev){ ev.stopPropagation(); $('upgPanel').classList.add('hide'); });
 $('upgPanel').addEventListener('click', function(ev){ if (ev.target === $('upgPanel')) $('upgPanel').classList.add('hide'); });
-$('skMagic').addEventListener('click', function(ev){
-  ev.stopPropagation(); Snd.ensure();
-  if ($('deckPanel').classList.contains('hide')) openDeck(); else closeDeck();
-});
-$('deckClose').addEventListener('click', function(ev){ ev.stopPropagation(); closeDeck(); });
-$('deckPanel').addEventListener('click', function(ev){ if (ev.target === $('deckPanel')) closeDeck(); });
-$('deckShuffle').addEventListener('click', function(ev){
-  ev.stopPropagation();
-  const shuffled = shuffleArr(CARD_POOL.slice());
-  const old = handCards.slice();
-  handCards = shuffled.slice(0, 4);
-  cardQueue = shuffled.slice(4).concat(old);
-  Snd.upgrade(); renderSpellHand(); renderDeckPanel();
-  say('🎲 <b>已隨機洗牌</b>：換咗一手新法術卡！');
-});
 document.addEventListener('keydown', function(ev){
-  if (ev.key === 'Escape'){ closeDeck(); $('upgPanel').classList.add('hide'); aimSpell = null; updateAimPill(); }
+  if (ev.key === 'Escape'){ closeTowerPanel(); $('upgPanel').classList.add('hide'); aimSpell = null; setAimTower(false); setAimWall(false); updateAimPill(); }
+});
+
+document.addEventListener('keydown', function(ev){
+  if (ev.key === 'Escape'){ closeTowerPanel(); $('upgPanel').classList.add('hide'); aimSpell = null; setAimTower(false); setAimWall(false); updateAimPill(); }
 });
 resetCardHand();
 
@@ -6914,17 +7339,60 @@ function runCmd(c, from){
       if (phase !== 'play' || !cty || !cty.alive) return false;
       if (typeof c.x !== 'number' || typeof c.z !== 'number' || !isFinite(c.x) || !isFinite(c.z)) return false;
       if (!c.force){
-        if (goldOf(slot) < TOWER_COST){ toastSlot(slot, '💰 金幣不足：建箭塔要 ' + TOWER_COST + '💰（你有 ' + Math.floor(goldOf(slot)) + '💰）', true); return false; }
+        if (goldOf(slot) < TOWER_COST){ toastSlot(slot, '💰 金幣不足：建箭塔要 ' + TOWER_COST + '💰', true); return false; }
         const pErr = towerPlacementError(slot, c.x, c.z);
         if (pErr){ toastSlot(slot, pErr, true); return false; }
       }
       addGold(slot, -TOWER_COST);
-      const tw = addTowerObj(nextTowerId++, slot, c.x, c.z, TOWER_HP);
-      tw.hp = TOWER_HP; tw.cd = 0.25;
+      const tw = addTowerObj(nextTowerId++, slot, c.x, c.z, TOWER_LV[0].hp, 1);
+      tw.hp = TOWER_LV[0].hp; tw.cd = 0.25;
       ringFx(tw.x, tw.z, HEX[slot], 3.2, 0.6); sparkBurst(tw.x, 0.8, tw.z, 0xffe066, 20);
       Snd.capture();
       if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
-      toastSlot(slot, '🗼 <b>箭塔起好咗！</b>會自動射擊範圍內敵兵（你而家 ' + countTowersOf(slot) + '/' + TOWER_MAX + ' 座）');
+      toastSlot(slot, '🗼 <b>箭塔起好咗！</b>（' + countTowersOf(slot) + '/' + TOWER_MAX + ' 座 · 撳自己箭塔可升級）');
+      return true;
+    }
+    case 'upgTower': {
+      if (phase !== 'play' || !cty || !cty.alive) return false;
+      let tw = null;
+      for (let i = 0; i < towers.length; i++) if (towers[i].id === c.id) tw = towers[i];
+      if (!tw || tw.owner !== slot) return false;
+      const lv = tw.lv || 1;
+      if (lv >= 3){ toastSlot(slot, '🗼 呢座箭塔已經 Lv3 滿級'); return false; }
+      const cost = TOWER_LV[lv].cost;
+      if (goldOf(slot) < cost){ toastSlot(slot, '💰 升級箭塔要 ' + cost + '💰', true); return false; }
+      addGold(slot, -cost);
+      tw.lv = lv + 1;
+      tw.maxHp = TOWER_LV[lv].hp;
+      tw.hp = Math.min(tw.maxHp, tw.hp + (tw.maxHp - TOWER_LV[lv - 1].hp));
+      rebuildTowerMesh(tw);
+      ringFx(tw.x, tw.z, 0xffd24a, 3.4, 0.6); sparkBurst(tw.x, 1.6, tw.z, 0xffd24a, 22);
+      Snd.upgrade();
+      if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
+      toastSlot(slot, '🗼 <b>箭塔升到 Lv' + tw.lv + '！</b>血量 ' + tw.maxHp + ' · 傷害 ' + TOWER_LV[lv].dmg + ' · 射程 ' + TOWER_LV[lv].range);
+      return true;
+    }
+    case 'buildWall': {
+      if (phase !== 'play' || !cty || !cty.alive) return false;
+      if (typeof c.x !== 'number' || typeof c.z !== 'number' || !isFinite(c.x) || !isFinite(c.z)) return false;
+      if (!c.force){
+        if (goldOf(slot) < WALL_COST){ toastSlot(slot, '💰 城牆要 ' + WALL_COST + '💰', true); return false; }
+        const pErr = wallPlacementError(slot, c.x, c.z);
+        if (pErr){ toastSlot(slot, pErr, true); return false; }
+      }
+      addGold(slot, -WALL_COST);
+      const homes = myHomeCastles(slot);
+      let rot = 0;
+      if (homes.length){
+        let h = homes[0], hd = Infinity;
+        for (let i = 0; i < homes.length; i++){ const d = Math.hypot(c.x - homes[i].x, c.z - homes[i].z); if (d < hd){ hd = d; h = homes[i]; } }
+        rot = -Math.atan2(c.z - h.z, c.x - h.x);   /* 城牆切線方向，自動圍住城堡 */
+      }
+      const w = addWallObj(nextWallId++, slot, c.x, c.z, WALL_HP, rot);
+      ringFx(w.x, w.z, 0xd8c8d4, 1.6, 0.35); sparkBurst(w.x, 0.5, w.z, 0xd8c8d4, 10);
+      Snd.capture();
+      if (netRole === 'host') Net.send({ t: 'state', s: buildSnapshot(), n: chosenPlayers });
+      toastSlot(slot, '🧱 <b>城牆起好咗！</b>（' + countWallsOf(slot) + '/' + WALL_MAX + ' 段）');
       return true;
     }
     case 'order': {
@@ -7038,7 +7506,8 @@ function buildSnapshot(){
   for (let i = 0; i < N; i++) nm.push(netNames[i] || (i === mySlot && myName ? myName : '') || '');
   const ps = [], ul = [];
   for (let i = 0; i < N; i++){ const p = pStatsOf(i); ps.push([p.spawns, p.kills, p.captures, p.holds, (p.destroyed || []).join(',')]); ul.push(ultOf(i).charge); }
-  const tw = towers.map(function(t){ return [t.id, t.owner, Math.round(t.hp), +t.x.toFixed(2), +t.z.toFixed(2)]; });
+  const tw = towers.map(function(t){ return [t.id, t.owner, Math.round(t.hp), +t.x.toFixed(2), +t.z.toFixed(2), t.lv || 1]; });
+  const wl = walls.map(function(w){ return [w.id, w.owner, Math.round(w.hp), +w.x.toFixed(2), +w.z.toFixed(2), +(w.rot || 0).toFixed(2)]; });
   const cn = coins.map(function(c){ return [c.id, Math.round(c.x * 10), Math.round(c.z * 10), c.v, Math.max(0, Math.round(c.life))]; });
   const su = [sult.slot, sult.kind, +Math.max(0, sult.inkUntil - elapsed).toFixed(1)];
   const we = {
@@ -7050,7 +7519,7 @@ function buildSnapshot(){
     mt: meteors.map(function(m){ return [m.id, Math.round(m.x * 10), Math.round(m.z * 10), +(m.t / m.warn).toFixed(2)]; })
   };
   return { p: phase, e: +elapsed.toFixed(2), tl: +timeLeft.toFixed(2), c: cs, g: gs, u: up.join(';'), sk: sk, el: el,
-           gd: gd, ug: ug, sp: sp, sc: sc, tw: tw, cn: cn, su: su, we: we, cd: countShown, end: endInfo, st: [stats.spawns, stats.holds, stats.kills, stats.captures],
+           gd: gd, ug: ug, sp: sp, sc: sc, tw: tw, wl: wl, cn: cn, su: su, we: we, cd: countShown, end: endInfo, st: [stats.spawns, stats.holds, stats.kills, stats.captures],
            nm: nm, ps: ps, ul: ul, dd: deaths.map(function(d){ return d ? [d.k, d.sec] : 0; }), hs: Object.keys(humanSlots).map(Number) };
 }
 
@@ -7109,6 +7578,7 @@ function applySnapshot(s){
 
   window.__snapStage = 'towers';
   if (Array.isArray(s.tw)) syncTowersSnapshot(s.tw);
+  if (Array.isArray(s.wl)) syncWallsSnapshot(s.wl);
   if (Array.isArray(s.cn)) syncCoinsSnapshot(s.cn);
   applySuperUltSnap(s.su);
   applyWeirdSnap(s.we);
@@ -7940,6 +8410,23 @@ window.__AIINFO = function(){
   return { noAI: noAI(), netRole: netRole, phase: phase, humanSlots: Object.keys(humanSlots).map(Number), homes: homes, aliveHomes: homes.filter(h => h.alive).length, visibleHomeCastles: homes.filter(h => h.vis && h.lbl).length, marchByOwner: marchByOwner };
 };
 window.__FORCE_HUMAN_SLOT = function(slot, isH){ if (isH) humanSlots[slot] = true; else delete humanSlots[slot]; };
+window.__SPAWNTIER = function(faction, tier, n, x, z, typeKey){
+  const g = createPlayerSquad(x, z, false, faction, "rush");
+  for (let i = 0; i < (n || 1); i++){
+    const e = makeEntity(typeKey || "sword", faction, tier >= 2 ? 100 : tier >= 1 ? 20 : 1, false, false, tier);
+    e.group = g; e.x = x + (i - (n || 1) / 2) * 0.8; e.z = z;
+    e.gx = e.x; e.gz = e.z; e.mesh.position.set(e.x, GROUND, e.z);
+    g.entities.push(e);
+  }
+  return g.id;
+};
+window.__SAYTEST = function(m){ lastSayAt = 0; say(m); return { text: $('ticker').textContent, show: $('ticker').classList.contains('show') }; };
+window.__TWISTER = function(){ const out = []; weirdMeshes.forEach(function(m, k){ if (m.userData.tornadoParts) out.push({ key:k, layers:m.userData.tornadoParts.layers.length, ribbons:m.userData.tornadoParts.ribbons.length, debris:m.userData.tornadoParts.debris.length }); }); return out; };
+window.__TYPES = function(){ const out = {}; for (const k in T) out[k] = { cd: T[k].cd, dmg: T[k].dmg, range: T[k].range }; return out; };
+window.__TBDBG = function(x, z){ return { err: towerPlacementError(mySlot, x, z), werr: wallPlacementError(mySlot, x, z), home: myHomeCastles(mySlot).map(function(c){return [c.id,c.x,c.z,c.alive,c.home,c.owner];}), gold: goldOf(mySlot), towers: towers.length }; };
+window.__BUILD = function(){ return { towers: towers.map(function(t){ return { id:t.id, owner:t.owner, x:t.x, z:t.z, lv:t.lv, hp:t.hp, maxHp:t.maxHp, vis:!!(t.mesh&&t.mesh.visible) }; }),
+  walls: walls.map(function(w){ return { id:w.id, owner:w.owner, x:w.x, z:w.z, hp:w.hp, rot:w.rot }; }),
+  homeRange: TOWER_HOME_RANGE, aimTower: aimTower, aimWall: aimWall, ringVis: buildHomeRing.visible }; };
 window.__W2S = function(wx, wz){ const p = project(wx, 0.05, wz); const r = cv.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
 
 const QP = new URLSearchParams(location.search);

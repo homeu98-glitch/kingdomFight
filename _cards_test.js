@@ -49,17 +49,12 @@ function waitPort(url){ return new Promise((res,rej)=>{ let n=0; (function ping(
     const cdTxt = await p.evaluate(()=>{ const el = document.querySelector('#spellHand .scard.onCd .cdMask'); return el ? el.textContent : ''; });
     assert(cdTxt !== '' && parseFloat(cdTxt) > 0, 'cooldown overlay shown on hand cards (' + cdTxt + ')');
 
-    // 3) Deck library: 13 cards, swap slot 0 with meteorS
-    await p.click('#skMagic');
-    await p.waitForTimeout(200);
-    const libN = await p.locator('#deckGrid .libCard').count();
-    assert(libN === 13, 'deck library shows all 13 cards (got ' + libN + ')');
-    await p.click('#deckSlots button:nth-child(1)');
-    await p.click('#deckGrid [data-lib="meteorS"]');
-    const slot0K = await p.locator('#spellHand .scard').nth(0).getAttribute('data-sp');
-    assert(slot0K === 'meteorS', 'slot 1 swapped to meteorS');
-    await p.screenshot({path:'_cards_deck.png'});
-    await p.click('#deckClose');
+    // 3) No deck/shuffle UI: hand auto-random refills from the 13-card pool
+    const deckGone = await p.evaluate(()=>!document.getElementById('skMagic') && !document.getElementById('deckPanel'));
+    assert(deckGone, 'deck/shuffle button removed (random refill)');
+    const handNow = await p.evaluate(()=>window.__HAND().hand.slice());
+    assert(handNow.length === 4 && new Set(handNow).size === 4,
+      'hand always holds 4 distinct cards after random refill (' + handNow.join(', ') + ')');
 
     // 4) Upg modal open & buy
     await p.click('#skUpg');
