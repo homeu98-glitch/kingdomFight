@@ -2587,9 +2587,47 @@ function updateSlashes(){
   for (let i = n; i < slashPool.length; i++) slashPool[i].visible = false;
 }
 
+/* ================= 攻擊範圍圈：選中兵團每隻兵腳下顯示射程 ================= */
+const rangePool = [];
+const gRangeRing = new THREE.RingGeometry(0.93, 1.0, 44);
+function getRangeRing(i){
+  while (rangePool.length <= i){
+    const m = new THREE.Mesh(gRangeRing, new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.045;
+    m.visible = false;
+    scene.add(m);
+    rangePool.push(m);
+  }
+  return rangePool[i];
+}
+function updateRangeRings(){
+  let n = 0;
+  for (let i = 0; i < groups.length; i++){
+    const g = groups[i];
+    if (g.kind !== 'player' || g.dead || g.sel !== mySlot) continue;
+    for (let j = 0; j < g.entities.length; j++){
+      const e = g.entities[j];
+      if (!e.alive || n >= 40) continue;
+      const m = getRangeRing(n++);
+      m.visible = true;
+      m.position.x = e.x; m.position.z = e.z;
+      const r = T[e.type].range;
+      m.scale.set(r, r, 1);
+      /* 弓兵金黃、近戰白 */
+      m.material.color.setHex(T[e.type].ranged ? 0xffe066 : 0xffffff);
+      m.material.opacity = T[e.type].ranged ? 0.38 : 0.28;
+    }
+  }
+  for (let i = n; i < rangePool.length; i++) rangePool[i].visible = false;
+}
+
 function updateVisuals(dt, now){
   updateEntityVisuals(dt, now);
   updateSlashes();
+  updateRangeRings();
   updatePaths();
 
   let selG = null;
