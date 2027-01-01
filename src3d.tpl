@@ -76,6 +76,11 @@
   .clabel.me .cnum{color:#ffe066;font-size:18px}
   .clabel.me .cname{color:#ffe066}
   .clabel.dead{opacity:.55;filter:grayscale(1)}
+  #cv{transition:filter .8s ease}
+  body.dead-view #cv{filter:grayscale(1) brightness(.84)}
+  body.dead-view #handFooter, body.dead-view #cmdBar, body.dead-view #skills, body.dead-view #ultBox, body.dead-view #superUltBtn{filter:grayscale(1) brightness(.82);pointer-events:none !important;opacity:.62}
+  #deadOverlayBar{position:absolute;left:50%;top:36px;transform:translateX(-50%);z-index:6;background:rgba(18,22,32,.9);border:2px solid rgba(255,255,255,.28);color:#eef3fc;border-radius:999px;padding:6px 15px;font-size:12.5px;font-weight:900;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.35);display:none;pointer-events:none}
+  body.dead-view #deadOverlayBar{display:block}
   #labels.dense .clabel .cnum{font-size:13.5px;-webkit-text-stroke:2px #16202e}
   #labels.dense .clabel.me .cnum{font-size:15px}
   #labels.dense .clabel .cname{font-size:9px;-webkit-text-stroke:1.5px #16202e}
@@ -662,6 +667,7 @@
     <div id="selbox"></div>
     <div id="eliteWrap"><div id="eliteBar"><i></i></div><div id="eliteTxt">精英充能 0/12</div></div>
     <div id="sqChip">兵團 0 兵 · 撳目的地指揮</div>
+    <div id="deadOverlayBar">💀 你已陣亡 · 灰階觀戰中</div>
     <div id="netTag"></div>
     <button id="netLeaveBtn" title="斷開多人連線，轉回單機">🔌 斷線</button>
     <div id="ticker"></div>
@@ -2715,6 +2721,20 @@ function playFx(f){
     Snd.capture();
     return;
   }
+  if (f.kind === 'kingdomBoom'){
+    const hex = f.hex || 0xffd54a;
+    ringFx(f.x, f.z, 0xffd54a, 5.2, 0.8);
+    sparkBurst(f.x, 1.2, f.z, 0xffd54a, 30);
+    const pts = f.pts || [];
+    for (let i = 0; i < pts.length; i++){
+      ringFx(pts[i][0], pts[i][1], hex, 2.2, 0.45);
+      sparkBurst(pts[i][0], 0.6, pts[i][1], 0xffd54a, 8);
+      sparkBurst(pts[i][0], 0.9, pts[i][1], hex, 5);
+    }
+    const nw = performance.now();
+    if (nw - (playFx._kb || 0) > 180){ playFx._kb = nw; Snd.boom(); }
+    return;
+  }
   if (f.kind === 'meteorBoom'){
     ringFx(f.x, f.z, 0xff6a2a, 3.2, 0.55);
     sparkBurst(f.x, 0.7, f.z, 0xff8f3a, 16);
@@ -3133,6 +3153,7 @@ function selectSquad(gid){
   updateSqChip();
 }
 function selectedSquad(){
+  if (!cities[mySlot] || !cities[mySlot].alive) return null;
   for (let i = 0; i < groups.length; i++){
     if (groups[i].id === selectedGid && !groups[i].dead && groups[i].kind === 'player' && groups[i].owner === mySlot) return groups[i];
   }
@@ -3953,13 +3974,17 @@ function captureCity(city, winner){
       if (ds.indexOf(victim) < 0) ds.push(victim);
     }
     for (let ti = towers.length - 1; ti >= 0; ti--) if (towers[ti].owner === victim) removeTowerObjAt(ti, true);
+    explodeKingdomUnits(victim);
     if (killer === mySlot) popAtIdx(city.id, '+' + GOLD_KINGDOM + '💰', '#ffd166');
     Snd.cityFall();
     const killMsg = '<b style="color:' + CSS[killer >= 0 ? killer : 0] + '">' + (killer >= 0 ? escNm(realName(killer)) : '敵軍') + '</b> 滅咗 <b style="color:' + CSS[victim] + '">' + escNm(realName(victim)) + '</b> 嘅國！';
     say(killMsg);
     if (netRole === 'host') broadcastEv({ k: 'say', msg: killMsg });
     /* 多人連線：單一玩家滅國唔會令全房即刻結算！只有單機玩家自己陣亡先即時結算 */
-    if (netRole === 'offline' && victim === mySlot) endGame('dead', killer);
+    if (netRole === 'offline' && victim === mySlot){
+      /* 單機都先展示 2.2 秒爆兵變金幣＋灰階觀戰畫面，再彈結算牌 */
+      setTimeout(function(){ if (phase === 'play') endGame('dead', killer); }, 2200);
+    }
   }
 }
 
@@ -4432,6 +4457,7 @@ function updateRangeRings(){
 }
 
 function updateVisuals(dt, now){
+  syncDeadView();
   updateTowerVisuals(dt);
   updateCoinVisuals(dt, now);
   updateWeirdVisuals(dt, now);
@@ -4980,6 +5006,48 @@ function checkMyElimination(){
     const d = deaths[mySlot];
     alertMe('💀 你嘅主城已陷落（第 ' + d.sec + ' 秒）· 繼續觀戰到決出冠軍');
     say('💀 <b>你已出局</b>，被 ' + escNm(d.k >= 0 ? realName(d.k) : '敵軍') + ' 攻陷 — 可以繼續觀戰，冠軍誕生時睇最終排名');
+  }
+}
+/* 陣亡爆兵：死者所有玩家小兵原地炸開，每隻變 1 粒金幣散落地下俾人搶執；全場同步見到爆炸 */
+function explodeKingdomUnits(victim){
+  if (netRole === 'guest') return 0;
+  let n = 0;
+  const pts = [];
+  for (let i = 0; i < entities.length; i++){
+    const e = entities[i];
+    if (!e.alive || e.faction !== victim) continue;
+    if (e.group && e.group.kind === 'defend') continue; /* 已變中立城嘅駐軍留返俾中立城 */
+    dropOneCoin(e.x, e.z, GOLD_KILL);
+    if (pts.length < 40) pts.push([+e.x.toFixed(2), +e.z.toFixed(2)]);
+    e.alive = false; e.dieT = 0.22; e.troops = 0; e.target = null;
+    n++;
+  }
+  const gs = groups.slice();
+  for (let i = 0; i < gs.length; i++){
+    const g = gs[i];
+    if (!g.dead && g.owner === victim && g.kind === 'player') removeGroup(g);
+  }
+  const me = cities[victim];
+  if (me){
+    const fx = { kind: 'kingdomBoom', x: me.x, z: me.z, pts: pts, hex: HEX[victim] || 0xffd54a };
+    playFx(fx);
+    if (netRole === 'host') broadcastEv({ k: 'fx', f: fx });
+  }
+  if (selectedGid !== null && !findGroup(selectedGid)) selectSquad(null);
+  return n;
+}
+function syncDeadView(){
+  const dead = phase === 'play' && cities[mySlot] && !cities[mySlot].alive;
+  const was = document.body.classList.contains('dead-view');
+  if (was !== dead){
+    document.body.classList.toggle('dead-view', !!dead);
+    if (!dead) updatePill();
+  }
+  if (dead){
+    $('pill').innerHTML = '💀 灰階觀戰中 · 單指移圖 · 雙指縮放';
+    if (selectedGid !== null) selectSquad(null);
+    const d = deaths[mySlot], el = $('deadOverlayBar');
+    if (el) el.textContent = '💀 你已陣亡（第 ' + (d ? d.sec : Math.round(ROUND - timeLeft)) + ' 秒）· 灰階觀戰中，所有小兵已變金幣';
   }
 }
 function computeEndInfo(reason, winnerSlot, killerArg){
@@ -6757,11 +6825,13 @@ function runCmd(c, from){
       return true;
     }
     case 'order': {
+      if (!cty || !cty.alive) return false;
       const g = findGroup(c.gid);
       if (!g || g.dead || g.kind !== 'player' || g.owner !== slot) return false;
       return issueSquadOrder(g, c.x, c.z, c.explicit || null);
     }
     case 'all': {
+      if (!cty || !cty.alive){ if (slot === mySlot) Snd.deny(); return false; }
       const list = allMyEntities(slot);
       if (!list.length){ if (slot === mySlot) Snd.deny(); return false; }
       const g = gatherPlayerEntities(list, null, false, myFormOf(slot));
@@ -6769,6 +6839,7 @@ function runCmd(c, from){
       return !!g;
     }
     case 'rally': {
+      if (!cty || !cty.alive){ if (slot === mySlot) Snd.deny(); return false; }
       const list = allMyEntities(slot);
       if (!list.length){ if (slot === mySlot) Snd.deny(); return false; }
       gatherPlayerEntities(list, rallyOf(slot), true, myFormOf(slot));
@@ -6776,6 +6847,7 @@ function runCmd(c, from){
       return true;
     }
     case 'split': {
+      if (!cty || !cty.alive){ if (slot === mySlot) Snd.deny(); return false; }
       const g = findGroup(c.gid) || (function(){
         for (let i = 0; i < groups.length; i++) if (groups[i].kind === 'player' && groups[i].owner === slot && groups[i].sel === slot && !groups[i].dead) return groups[i];
         return null;
@@ -6790,6 +6862,7 @@ function runCmd(c, from){
       return out.length > 0;
     }
     case 'form': {
+      if (!cty || !cty.alive) return false;
       formBySlot[slot] = c.form;
       let g = c.gid ? findGroup(c.gid) : null;
       if (g && g.owner === slot) applyFormation(g, c.form);
@@ -6809,6 +6882,11 @@ function runCmd(c, from){
   return false;
 }
 function netCmd(c){
+  if (c && (c.c === 'order' || c.c === 'all' || c.c === 'rally' || c.c === 'split' || c.c === 'form') &&
+      phase === 'play' && cities[mySlot] && !cities[mySlot].alive){
+    Snd.deny(); say('💀 你已陣亡出局，唔可以再指揮士兵');
+    return false;
+  }
   /* Supabase 無伺服器轉發：guest 必須自己帶 from/mySlot，否則房主會當成自己嘅指令 */
   if (netRole === 'guest'){ Net.send({ t: 'cmd', c: c, from: mySlot, cid: Net.cid() }); return true; }
   return runCmd(c, mySlot);
@@ -7739,6 +7817,8 @@ window.__SETTIME = function(sec){ timeLeft = sec; };
 window.__HURT = function(faction, count){ let n = 0; for (let i = 0; i < entities.length; i++){ const e = entities[i]; if (e.alive && e.faction === faction){ e.hp = 0.1; e.troops = Math.max(1, e.troops || 1); killEntity(e, 0); n++; if (n >= (count || 1)) break; } } return n; };
 window.__DROPTEST = function(x, z){ dropOneCoin(x, z, 5); };
 window.__SPAWNF = function(faction, k, n, x, z){ const g = createPlayerSquad(x, z, false, faction, "rush"); for(let i=0;i<(n||4);i++) addSoldierToSquad(g, k||"sword", false); return g.id; };
+window.__RUNCMD_FROM = function(c, from){ return runCmd(c, from); };
+window.__DEADVIEW = function(){ return { deadClass: document.body.classList.contains('dead-view'), bar: $('deadOverlayBar').textContent, chipShown: $('sqChip').classList.contains('show'), grayFilter: getComputedStyle(cv).filter }; };
 window.__W2S = function(wx, wz){ const p = project(wx, 0.05, wz); const r = cv.getBoundingClientRect(); return { x: r.left + p.x, y: r.top + p.y }; };
 
 const QP = new URLSearchParams(location.search);
